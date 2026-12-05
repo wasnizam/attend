@@ -486,7 +486,8 @@ service cloud.firestore {
       // may flag that a code is required and open a presence check.
       allow update: if memberOf(resource.data.organisationId)
         && (resource.data.ownerId == request.auth.uid || me().role == 'admin')
-        && onlyChanges(['status', 'needsCode', 'checkpoint', 'geo', 'rosterId', 'evalUrl'])
+        && onlyChanges(['status', 'needsCode', 'checkpoint', 'geo', 'rosterId', 'evalUrl', 'walkIns'])
+        && request.resource.data.get('walkIns', false) is bool
         && (!('evalUrl' in request.resource.data) || request.resource.data.evalUrl == null || validEvalUrl(request.resource.data.evalUrl))
         && (request.resource.data.status == resource.data.status
             || request.resource.data.status == 'ended');
@@ -499,7 +500,10 @@ service cloud.firestore {
       let s = get(/databases/$(database)/documents/sessions/$(d.sessionId)).data;
       return d.keys().hasOnly(['sessionId', 'organisationId', 'ownerId', 'sessionName', 'date',
                                'token', 'studentKey', 'studentId', 'studentName',
-                               'timestamp', 'status', 'method', 'code', 'device'])
+                               'timestamp', 'status', 'method', 'code', 'device', 'offList', 'typedName'])
+        // Training: the name the participant typed, kept when it differs from the listed name.
+        && d.get('typedName', '') is string && d.get('typedName', '').size() <= 80
+        && d.get('offList', false) is bool
         // A random label for the phone, so the manager can see one phone used for several people.
         && d.get('device', '') is string && d.get('device', '').size() <= 40
         && d.keys().hasAll(['sessionId', 'organisationId', 'ownerId', 'sessionName', 'date',
@@ -531,10 +535,15 @@ service cloud.firestore {
         // inside the class's radius.
         && (s.get('geoMode', null) != 'block'
             || withinFence(s, getAfter(/databases/$(database)/documents/locations/$(attendanceId)).data.point))
-        // If the session uses a class list, the ID must be on it, under its listed name.
+        // If the session uses a class list, the ID must be on it, under its listed name. A training
+        // course may let someone not on the list in, marked as such, so the trainer sees them.
         && (s.get('rosterId', null) == null
-            || get(/databases/$(database)/documents/rosters/$(s.rosterId)/students/$(d.studentKey))
-                 .data.studentName == d.studentName)
+            ? d.get('offList', false) == false
+            : (exists(/databases/$(database)/documents/rosters/$(s.rosterId)/students/$(d.studentKey))
+                ? d.get('offList', false) == false
+                  && get(/databases/$(database)/documents/rosters/$(s.rosterId)/students/$(d.studentKey))
+                       .data.studentName == d.studentName
+                : s.get('walkIns', false) == true && d.get('offList', false) == true))
         && phoneOk(d, s);
     }
 
@@ -775,6 +784,39 @@ service cloud.firestore {
         && request.resource.data.get('phoneChecked', false) is bool
         && request.resource.data.get('earlyOk', '') in ['', 'clinic', 'personal', 'work', 'other']
         && request.resource.data.get('halfDay', '') in ['', 'am', 'pm'];
+    }
+
+    // Training: someone tried to check in with an ID that is already in, from another phone.
+    // Written by the participant's phone (no account), read only by the trainer and their admin.
+    match /idRepeats/{repeatId} {
+      allow create: if request.resource.data.keys().hasOnly(
+                         ['sessionId', 'organisationId', 'ownerId', 'token', 'studentKey', 'typedName', 'device', 'at'])
+        && request.resource.data.keys().hasAll(
+                         ['sessionId', 'organisationId', 'ownerId', 'token', 'studentKey', 'typedName', 'device', 'at'])
+        && repeatId == request.resource.data.sessionId + '_' + request.resource.data.studentKey + '_' + request.resource.data.device
+        && request.resource.data.studentKey is string && request.resource.data.studentKey.matches('^[A-Z0-9._-]{1,40}$')
+        && request.resource.data.device is string && request.resource.data.device.size() > 0 && request.resource.data.device.size() <= 40
+        && request.resource.data.typedName is string && request.resource.data.typedName.size() <= 80
+        && request.resource.data.at == request.time
+        && repeatOk(request.resource.data);
+      allow list: if memberOf(resource.data.organisationId)
+        && (resource.data.ownerId == request.auth.uid || me().role == 'admin');
+      allow delete: if memberOf(resource.data.organisationId)
+        && (resource.data.ownerId == request.auth.uid || me().role == 'admin');
+    }
+
+    // The session is live, the caller holds its QR token, and the ID really is in from another phone.
+    function repeatOk(d) {
+      let s = get(/databases/$(database)/documents/sessions/$(d.sessionId)).data;
+      let rec = /databases/$(database)/documents/attendance/$(d.sessionId + '_' + d.studentKey);
+      return s.status == 'active'
+        && s.token == d.token
+        && request.time < s.expiresAt
+        && d.organisationId == s.organisationId
+        && d.ownerId == s.ownerId
+        && exists(rec)
+        && get(rec).data.get('device', '') != ''
+        && get(rec).data.get('device', '') != d.device;
     }
 
     // ---------- Attend's own back office ----------

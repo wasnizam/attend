@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { type ClockOuts, clockOutFor, markPhoneChecked, setEarlyOk, setHalfDay, markManually, removeAttendance, setAttendanceStatus, subscribeClockOuts, subscribeLocations, undoClockOut } from '../data/attendance'
+import { type ClockOuts, type IdRepeat, subscribeRepeats, clockOutFor, markPhoneChecked, setEarlyOk, setHalfDay, markManually, removeAttendance, setAttendanceStatus, subscribeClockOuts, subscribeLocations, undoClockOut } from '../data/attendance'
 import { type Evidence, saveEvidence, subscribeEvidence } from '../data/evidence'
 import { useProfile } from '../hooks/useAuth'
 import { missedChecks, useCheckins } from '../hooks/useCheckins'
@@ -8,7 +8,7 @@ import { useAbsentees } from '../hooks/useRoster'
 import { useNow } from '../hooks/useSessions'
 import { openEvidence } from '../lib/evidenceFile'
 import { type Phones, approvePhone, phoneNote, subscribePhones } from '../data/phones'
-import { earlyFor, minutesFor, isAway, lateFor, studentKey as studentKeyOf } from '../lib/format'
+import { earlyFor, formatClock24, minutesFor, isAway, lateFor, studentKey as studentKeyOf } from '../lib/format'
 import { has } from '../lib/purpose'
 import { type Position, distanceMetres, formatDistance } from '../lib/geo'
 import { t } from '../lib/i18n'
@@ -153,6 +153,28 @@ export function SessionRecords({ session, records, live = false, emptyTitle, emp
       }
     }
   }
+  // Training: checks against the approved participant list. Someone let in who is not on it, a
+  // name typed differently from the list, and the same ID tried again from another phone.
+  const listCheck = has('listCheck') && Boolean(session.rosterId)
+  const repeats = useLive<IdRepeat[]>(
+    listCheck ? (onData, onError) => subscribeRepeats(session, viewer, onData, onError) : null,
+    [session.id, session.organisationId, viewer.id, viewer.role, listCheck],
+  )
+  const listFlags = new Set<string>()
+  if (listCheck) {
+    const flag = (r: AttendanceRecord, text: string) => {
+      note(r.id, text)
+      listFlags.add(r.id)
+    }
+    for (const r of records) {
+      if (r.offList) flag(r, t('Not on the participant list when checking in'))
+      if (r.typedName) flag(r, t('Typed their name as “{name}”', { name: r.typedName }))
+    }
+    for (const rep of repeats.data ?? []) {
+      const r = records.find((x) => x.studentKey === rep.studentKey)
+      if (r) flag(r, t('This ID was also used on another phone at {time}, as “{name}”', { time: formatClock24(rep.at), name: rep.typedName || '—' }))
+    }
+  }
   // Remarks and proof for MC / excused absences. `asking` is the student whose details
   // are being entered: already on record (recorded) or about to be marked.
   const evidence = useLive<Map<string, Evidence>>(
@@ -220,6 +242,13 @@ export function SessionRecords({ session, records, live = false, emptyTitle, emp
   return (
     <div className="space-y-3">
       <ErrorNote>{error}</ErrorNote>
+      {listFlags.size > 0 && (
+        <p className="rounded-lg bg-[#fff4d6] px-4 py-3 text-sm text-[#8a5a00]">
+          {listFlags.size === 1
+            ? t('1 person to check against the participant list. See the note under their name.')
+            : t('{n} people to check against the participant list. See the notes under their names.', { n: listFlags.size })}
+        </p>
+      )}
       {records.length === 0 ? (
         <EmptyState title={emptyTitle} text={emptyText} />
       ) : (

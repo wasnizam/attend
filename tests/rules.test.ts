@@ -299,6 +299,63 @@ describe('class student lists', () => {
     await assertFails(setDoc(doc(anon(), 'attendance/listed_ST001'), r('ST001', 'Made Up Name')))
     await assertSucceeds(setDoc(doc(anon(), 'attendance/listed_ST001'), r('ST001', 'Ahmad bin Ali')))
   })
+
+  it('training: a listed person may add the name they typed; nobody may claim to be off the list when they are on it', async () => {
+    const r = (key: string, name: string, extra = {}) => record('listed', key, { token: 'LST234', studentName: name, ...extra })
+    await assertFails(setDoc(doc(anon(), 'attendance/listed_ST001'), r('ST001', 'Ahmad bin Ali', { typedName: 'x'.repeat(81) })))
+    await assertFails(setDoc(doc(anon(), 'attendance/listed_ST001'), r('ST001', 'Ahmad bin Ali', { offList: true })))
+    await assertFails(setDoc(doc(anon(), 'attendance/listed_ST001'), r('ST001', 'Ahmad bin Ali', { offList: 'yes' })))
+    await assertSucceeds(setDoc(doc(anon(), 'attendance/listed_ST001'), r('ST001', 'Ahmad bin Ali', { typedName: 'Ahmad b. Ali' })))
+  })
+
+  it('training: someone not on the list gets in only when the course allows it, and is marked', async () => {
+    const r = (key: string, name: string, extra = {}) => record('listed', key, { token: 'LST234', studentName: name, ...extra })
+    await assertFails(setDoc(doc(anon(), 'attendance/listed_ST777'), r('ST777', 'Walk In', { offList: true })))
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'sessions/listed'), { walkIns: true }))
+    await assertFails(setDoc(doc(anon(), 'attendance/listed_ST777'), r('ST777', 'Walk In')))
+    await assertSucceeds(setDoc(doc(anon(), 'attendance/listed_ST777'), r('ST777', 'Walk In', { offList: true })))
+    // Allowing walk-ins does not loosen the name check for people who are on the list.
+    await assertFails(setDoc(doc(anon(), 'attendance/listed_ST001'), r('ST001', 'Someone Else', { offList: true })))
+    await assertFails(setDoc(doc(anon(), 'attendance/listed_ST001'), r('ST001', 'Someone Else')))
+    // A session with no list never takes the mark.
+    await assertFails(setDoc(doc(anon(), 'attendance/live_ST555'), record('live', 'ST555', { offList: true })))
+  })
+
+  it('training: the owner can switch walk-ins on an open link', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'sessionLinks/LST234'), { sessionId: 'listed', organisationId: 'orgA', ownerId: 'lecA', status: 'active' }))
+    await assertSucceeds(updateDoc(doc(as('lecA'), 'sessionLinks/LST234'), { walkIns: true }))
+    await assertFails(updateDoc(doc(as('lecA'), 'sessionLinks/LST234'), { walkIns: 'yes' }))
+    await assertFails(updateDoc(doc(as('lecA2'), 'sessionLinks/LST234'), { walkIns: false }))
+  })
+})
+
+describe('an ID used again from another phone (training)', () => {
+  const repeat = (key: string, device: string, extra = {}) => ({
+    sessionId: 'live', organisationId: 'orgA', ownerId: 'lecA', token: 'ABC234', studentKey: key,
+    typedName: 'Lim Wei Jie', device, at: serverTimestamp(), ...extra,
+  })
+  beforeEach(() => env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'attendance/live_ST001'), { device: 'PHONEAAAAAAAAAAA' })))
+
+  it('a second phone can leave a note, only for an ID that is already in from a different phone', async () => {
+    await assertSucceeds(setDoc(doc(anon(), 'idRepeats/live_ST001_PHONEBBBBBBBBBBB'), repeat('ST001', 'PHONEBBBBBBBBBBB')))
+    await assertFails(setDoc(doc(anon(), 'idRepeats/live_ST001_PHONEAAAAAAAAAAA'), repeat('ST001', 'PHONEAAAAAAAAAAA')))
+    await assertFails(setDoc(doc(anon(), 'idRepeats/live_ST404_PHONEBBBBBBBBBBB'), repeat('ST404', 'PHONEBBBBBBBBBBB')))
+    await assertFails(setDoc(doc(anon(), 'idRepeats/live_ST001_PHONECCCCCCCCCCC'), repeat('ST001', 'PHONECCCCCCCCCCC', { token: 'WRONG1' })))
+    await assertFails(setDoc(doc(anon(), 'idRepeats/live_ST001_PHONEDDDDDDDDDDD'), repeat('ST001', 'PHONEDDDDDDDDDDD', { ownerId: 'lecA2' })))
+    await assertFails(setDoc(doc(anon(), 'idRepeats/lapsed_ST001_PHONEBBBBBBBBBBB'), repeat('ST001', 'PHONEBBBBBBBBBBB', { sessionId: 'lapsed', token: 'GHJ789' })))
+    await assertFails(setDoc(doc(anon(), 'idRepeats/live_ST001_PHONEBBBBBBBBBBB'), repeat('ST001', 'PHONEBBBBBBBBBBB', { extra: 1 })))
+  })
+
+  it('only the session owner and their admin can read the notes', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'idRepeats/live_ST001_PHONEBBBBBBBBBBB'), { ...repeat('ST001', 'PHONEBBBBBBBBBBB'), at: Timestamp.now() }))
+    const list = (db: ReturnType<typeof anon>, owner?: string) => getDocs(query(collection(db, 'idRepeats'), where('organisationId', '==', 'orgA'), where('sessionId', '==', 'live'), ...(owner ? [where('ownerId', '==', owner)] : [])))
+    await assertSucceeds(list(as('lecA'), 'lecA'))
+    await assertSucceeds(list(as('adminA')))
+    await assertFails(list(as('lecA2')))
+    await assertFails(list(as('adminB')))
+    await assertFails(list(anon()))
+    await assertFails(getDoc(doc(anon(), 'idRepeats/live_ST001_PHONEBBBBBBBBBBB')))
+  })
 })
 
 describe('online sessions: link flags and presence checks', () => {

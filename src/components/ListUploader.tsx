@@ -5,6 +5,7 @@ import { DETAIL_FIELDS, DETAIL_LABEL, type DetailCols, NO_DETAIL_COLS, detailsFr
 import { t } from '../lib/i18n'
 import { type ImportGrid, type RosterEntry, parseFile, parseText, toRoster, detectDepartment } from '../lib/rosterImport'
 import { has } from '../lib/purpose'
+import { idClashes, renamed } from '../lib/listCheck'
 import type { WeeklyClass } from '../lib/types'
 import { Button, Card, ErrorNote, friendlyError, inputClass } from './ui'
 
@@ -38,6 +39,9 @@ export function ListUploader({ cls, current, after }: Props) {
     return detailsFromRows(grid.rows, grid.idCol, detailCols, new Set(found.map((s) => s.studentKey)))
   }, [grid, detailCols, found])
   const width = grid ? Math.max(0, ...grid.rows.map((r) => r.length)) : 0
+  // The same ID twice under different names (only the first is kept), and names this upload changes.
+  const clashes = useMemo(() => (grid ? idClashes(grid.rows, grid.idCol, grid.nameCol, found) : []), [grid, found])
+  const changes = useMemo(() => renamed(found, current), [found, current])
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -126,6 +130,32 @@ export function ListUploader({ cls, current, after }: Props) {
                     </select>
                   </label>
                 ))}
+            </div>
+          )}
+          {clashes.length > 0 && (
+            <div className="rounded-lg bg-[#fff4d6] px-4 py-3 text-sm text-[#8a5a00]">
+              <p className="font-semibold">{t('The same ID appears more than once with different names. Only the first is kept:')}</p>
+              <ul className="mt-1 list-disc pl-5">
+                {clashes.slice(0, 10).map((c) => (
+                  <li key={c.studentId}>
+                    <span className="tabular font-medium">{shownId(c.studentId)}</span>: {c.names.join(' / ')}
+                  </li>
+                ))}
+              </ul>
+              {clashes.length > 10 && <p className="mt-1">{t('and {n} more', { n: clashes.length - 10 })}</p>}
+            </div>
+          )}
+          {changes.length > 0 && (
+            <div className="rounded-lg bg-canvas px-4 py-3 text-sm">
+              <p className="font-semibold">{t('Saving will change these names already on the list:')}</p>
+              <ul className="mt-1 list-disc pl-5 text-muted">
+                {changes.slice(0, 10).map((c) => (
+                  <li key={c.studentId}>
+                    <span className="tabular font-medium text-ink">{shownId(c.studentId)}</span>: {c.before} → {c.after}
+                  </li>
+                ))}
+              </ul>
+              {changes.length > 10 && <p className="mt-1 text-muted">{t('and {n} more', { n: changes.length - 10 })}</p>}
             </div>
           )}
           {found.length === 0 ? (

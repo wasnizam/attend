@@ -167,6 +167,15 @@ function expiryFor(session: Session): Date {
 
 const newCode = () => randomToken(5)
 
+async function courseTakesWalkIns(classId: string): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'classes', classId))
+    return snap.exists() && snap.data().walkIns === true
+  } catch {
+    return false
+  }
+}
+
 /**
  * Opens attendance: issues a fresh token, publishes the public link document the QR
  * points at, and flips the session to active — atomically. Also used to reopen an ended
@@ -178,6 +187,8 @@ export async function startSession(session: Session, rotatingPref = false): Prom
   // Online and hybrid sessions always use the code: there is no room to be standing in.
   const rotating = rotatingPref || isRemote(session)
   const expiresAt = Timestamp.fromDate(expiryFor(session))
+  // Training: whether the course lets people who are not on its list check in (flagged).
+  const walkIns = has('listCheck') && session.rosterId ? await courseTakesWalkIns(session.rosterId) : false
   let lastError: unknown
   // A token collision is rejected by the rules (links cannot be overwritten), so retry.
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -200,9 +211,11 @@ export async function startSession(session: Session, rotatingPref = false): Prom
       purpose: getPurpose(),
       geo: session.geoPoint ? (session.geoMode ?? null) : null,
       phoneCheck: session.phoneCheck ?? null,
+      ...(walkIns ? { walkIns: true } : {}),
     })
     batch.update(doc(db, 'sessions', session.id), {
       status: 'active',
+      walkIns,
       token,
       ...(session.startedAt ? {} : { startedAt: serverTimestamp() }),
       endedAt: null,

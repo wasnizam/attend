@@ -13,6 +13,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { addDays, classSessionId, classSlots, inSemester, meetingKey, parseDate } from '../lib/format'
@@ -91,6 +92,24 @@ export const setThresholds = (id: string, warnPct: number, barPct: number) =>
 
 /** Training: the share of the course hours a participant must attend. */
 export const setMinPct = (id: string, minPct: number) => updateDoc(doc(classes, id), { minPct })
+
+/**
+ * Training: whether people not on the course's list may check in (and be flagged). A day that is
+ * already open follows the change straight away.
+ */
+export async function setWalkIns(cls: WeeklyClass, on: boolean) {
+  await updateDoc(doc(classes, cls.id), { walkIns: on })
+  const open = await getDocs(
+    query(collection(db, 'sessions'), where('organisationId', '==', cls.organisationId), where('ownerId', '==', cls.ownerId), where('rosterId', '==', cls.id), where('status', '==', 'active')),
+  )
+  const batch = writeBatch(db)
+  open.forEach((d) => {
+    batch.update(d.ref, { walkIns: on })
+    const token = d.data().token
+    if (token) batch.update(doc(db, 'sessionLinks', token), { walkIns: on })
+  })
+  if (!open.empty) await batch.commit()
+}
 
 /** Classes: how many minutes after the start a scan counts as late (null = only when marked by hand). */
 /**

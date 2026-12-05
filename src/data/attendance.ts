@@ -62,6 +62,8 @@ export async function submitAttendance(
   code?: string,
   /** Where the phone is, when the session checks location and the student allowed it. */
   position?: Position,
+  /** Training: checks against the approved list. */
+  check: { offList?: boolean; typedName?: string } = {},
 ): Promise<SubmitResult> {
   const key = studentKey(rawStudentId)
   const ref = doc(attendance, `${link.sessionId}_${key}`)
@@ -70,6 +72,10 @@ export async function submitAttendance(
     const snap = await getDoc(ref)
     if (!snap.exists()) return null
     const existing = toRecord(snap.id, snap.data())
+    // Training: this ID is already in, from another phone. The trainer is told, quietly.
+    const mine = deviceLabel()
+    if (link.purpose === 'training' && mine && existing.device && existing.device !== mine)
+      await reportRepeat(link, key, mine, check.typedName ?? rawName).catch(() => {})
     return { kind: 'duplicate', studentName: existing.studentName, time: existing.timestamp?.toDate() ?? null }
   }
 
@@ -92,6 +98,8 @@ export async function submitAttendance(
       method: 'qr',
       ...(code ? { code } : {}),
       ...(deviceLabel() ? { device: deviceLabel() } : {}),
+      ...(check.offList ? { offList: true } : {}),
+      ...(check.typedName ? { typedName: check.typedName.trim().slice(0, 80) } : {}),
     }
     const device = record.device
     const write = async (register: boolean) => {
@@ -137,6 +145,40 @@ export async function submitAttendance(
     const open = fresh.exists() && fresh.data().status === 'active' && fresh.data().expiresAt.toMillis() > Date.now()
     return open ? { kind: 'stale' } : { kind: 'closed' }
   }
+}
+
+/**
+ * Training: someone tried to check in with an ID that is already in, from a different phone.
+ * One note per phone per ID, so trying again does not pile up.
+ */
+async function reportRepeat(link: SessionLink, key: string, device: string, typedName: string) {
+  await setDoc(doc(db, 'idRepeats', `${link.sessionId}_${key}_${device}`), {
+    sessionId: link.sessionId,
+    organisationId: link.organisationId,
+    ownerId: link.ownerId,
+    token: link.token,
+    studentKey: key,
+    typedName: typedName.trim().slice(0, 80),
+    device,
+    at: serverTimestamp(),
+  })
+}
+
+export interface IdRepeat {
+  studentKey: string
+  typedName: string
+  at: Timestamp | null
+}
+
+/** Training: tries to use an ID that was already in, from another phone, for one session. */
+export function subscribeRepeats(session: Pick<Session, 'id' | 'organisationId' | 'ownerId'>, viewer: UserProfile, onData: (repeats: IdRepeat[]) => void, onError: (e: Error) => void) {
+  const constraints: QueryConstraint[] = [where('organisationId', '==', session.organisationId), where('sessionId', '==', session.id)]
+  if (viewer.role !== 'admin') constraints.push(where('ownerId', '==', viewer.id))
+  return onSnapshot(
+    query(collection(db, 'idRepeats'), ...constraints),
+    (snap) => onData(snap.docs.map((d) => d.data() as IdRepeat)),
+    onError,
+  )
 }
 
 function sessionQuery(session: Pick<Session, 'id' | 'organisationId'>, viewer: UserProfile) {

@@ -129,6 +129,8 @@ export interface Session extends CourseDetails, Geofence {
   breakMin?: number | null
   countEarly?: boolean
   phoneCheck?: 'flag' | 'block' | null
+  /** Training: copied from the course when it goes live. See WeeklyClass.walkIns. */
+  walkIns?: boolean
   id: string
   organisationId: string
   ownerId: string
@@ -205,6 +207,8 @@ export interface SessionLink {
   phoneCheck?: 'flag' | 'block' | null
   /** Training: a course evaluation form the trainer is showing participants, or null. */
   evalUrl?: string | null
+  /** Training: someone not on the approved list may still check in, and is flagged. */
+  walkIns?: boolean
 }
 
 export interface AttendanceRecord {
@@ -230,6 +234,10 @@ export interface AttendanceRecord {
   earlyOk?: EarlyReason
   /** Workplace: half a day off, in the morning or the afternoon. */
   halfDay?: 'am' | 'pm'
+  /** Training: checked in although the ID is not on the approved list (a walk-in or substitute). */
+  offList?: boolean
+  /** Training: the name the participant typed, kept only when it differs from the listed name. */
+  typedName?: string
 }
 
 export type EarlyReason = 'clinic' | 'personal' | 'work' | 'other'
@@ -265,6 +273,8 @@ export interface WeeklyClass extends CourseDetails, Geofence {
   barPct?: number
   /** Training: the share of the course hours a participant must attend. Missing means 75. */
   minPct?: number
+  /** Training: people not on the approved list may check in, and are flagged. Missing means no. */
+  walkIns?: boolean
   /** Training: the course evaluation form link last shown to participants, offered again next time. */
   evalUrl?: string
   /** Meetings that were called off: key is meetingKey(date, slot), value is the reason. */

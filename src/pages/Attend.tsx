@@ -4,6 +4,7 @@ import { AuthShell } from '../components/AuthShell'
 import { Button, Card, ErrorNote, Field, PageLoader, friendlyError } from '../components/ui'
 import { type SubmitResult, clockOut, confirmPresence, getClockOut, submitAttendance } from '../data/attendance'
 import { lookupStudent } from '../data/roster'
+import { sameName } from '../lib/listCheck'
 import { getSessionLink, subscribeSessionLink } from '../data/sessions'
 import { formatClock, formatDuration, formatRange } from '../lib/format'
 import { type Position, getPosition } from '../lib/geo'
@@ -230,6 +231,8 @@ export default function Attend() {
   const [{ studentId, name }, setForm] = useState(remembered)
   const [typedCode, setTypedCode] = useState('')
   const [usedCode, setUsedCode] = useState<string | undefined>()
+  /** Training: checked in although not on the approved list. */
+  const [walkedIn, setWalkedIn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<SubmitResult | null>(null)
@@ -282,6 +285,11 @@ export default function Attend() {
           <p className="tabular text-3xl font-semibold tracking-tight">{formatClock(result.time)}</p>
           <p className="mt-4 text-muted">{t('Your attendance has been recorded.')}</p>
           <p className="mt-1 text-sm text-muted">{result.studentName}</p>
+          {walkedIn && (
+            <p className="mt-4 rounded-lg bg-[#fff4d6] px-4 py-3 text-sm text-[#8a5a00]">
+              {t('Your ID is not on the participant list for this course. Your trainer will see this; please speak to them.')}
+            </p>
+          )}
         </div>
       </Shell>
     )
@@ -337,21 +345,32 @@ export default function Attend() {
   }
 
   const listed = Boolean(link.rosterId)
+  // Training: the name is typed as well, so a spelling that differs from the approved list, or
+  // someone using another person's ID, is flagged for the trainer.
+  const asksName = !listed || link.purpose === 'training'
   // Opened from a link (a meeting chat) rather than a scan: the code is typed instead.
   const asksCode = Boolean(link.needsCode) && !scannedCode
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!studentId.trim() || (!listed && !name.trim()) || (asksCode && !typedCode.trim())) return
+    if (!studentId.trim() || (asksName && !name.trim()) || (asksCode && !typedCode.trim())) return
     setBusy(true)
     setError('')
     try {
       // With a class list, the name comes from the list, not from the student.
-      const listedName = listed ? await lookupStudent(link.rosterId!, studentId) : name
+      const onList = listed ? await lookupStudent(link.rosterId!, studentId) : name
+      // Training: someone not on the list may still check in when the trainer allows it, flagged.
+      const walkIn = listed && !onList && Boolean(link.walkIns) && Boolean(name.trim())
+      const listedName = walkIn ? name.trim() : onList
       if (!listedName) {
         setError(t('That ID is not on the class list. Check it and try again, or speak to your lecturer.'))
         return
       }
+      const check = walkIn
+        ? { offList: true }
+        : listed && asksName && !sameName(name, listedName)
+          ? { typedName: name.trim() }
+          : {}
       // Location check: ask the phone where it is. In "warn only" mode a refusal is
       // fine (the lecturer just sees a note); in "refuse check-in" mode it is required.
       let position: Position | undefined
@@ -367,7 +386,7 @@ export default function Attend() {
       }
       const code = scannedCode ?? (asksCode ? typedCode.trim().toUpperCase() : undefined)
       setUsedCode(code)
-      const outcome = await submitAttendance(link, studentId, listedName, code, position)
+      const outcome = await submitAttendance(link, studentId, listedName, code, position, check)
       if (outcome.kind === 'stale' && link.phoneCheck === 'block' && !asksCode) {
         setError(t('This phone is not registered to you. Clock in with your own phone, or ask your manager to approve this one.'))
         return
@@ -387,11 +406,13 @@ export default function Attend() {
       if (outcome.kind === 'recorded') {
         // Remembered on this phone only, to pre-fill the next session's form.
         try {
-          localStorage.setItem(REMEMBER_KEY, JSON.stringify({ studentId: studentId.trim(), name: listedName.trim() }))
+          // The name as typed, so the next check still compares what the person writes.
+          localStorage.setItem(REMEMBER_KEY, JSON.stringify({ studentId: studentId.trim(), name: (asksName ? name : listedName).trim() }))
         } catch {
           // Private browsing: nothing to remember, nothing to do.
         }
         buzzSuccess()
+        setWalkedIn(walkIn)
       }
       setResult(outcome)
     } catch (err) {
@@ -409,7 +430,7 @@ export default function Attend() {
         {link.venue ? ` · ${link.venue}` : ''}
       </p>
       <form onSubmit={submit} className="mt-6 space-y-4">
-        <p className="text-sm font-medium">{listed ? t('Enter your student ID:') : t('Enter your details:')}</p>
+        <p className="text-sm font-medium">{asksName ? t('Enter your details:') : t('Enter your student ID:')}</p>
         <Field
           label={t('Student ID')}
           required
@@ -420,9 +441,10 @@ export default function Attend() {
           value={studentId}
           onChange={(e) => setForm({ studentId: e.target.value, name })}
         />
-        {!listed && (
+        {asksName && (
           <Field
             label={t('Name')}
+            hint={listed ? t('As it appears on your registration') : undefined}
             required
             maxLength={80}
             autoComplete="name"
