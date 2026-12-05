@@ -240,6 +240,15 @@ export interface AttendanceRecord {
   typedName?: string
 }
 
+/** Training: where the trainer got to in setting up a course, and what they chose to leave out. */
+export interface CourseSetup {
+  done: boolean
+  /** The trainer said the course has no pre-test and post-test. */
+  noTests?: boolean
+  /** The trainer said the course has no evaluation. */
+  noEvaluation?: boolean
+}
+
 export type EarlyReason = 'clinic' | 'personal' | 'work' | 'other'
 
 /** A class that repeats every week of a semester. It becomes a real session the day it is started. */
@@ -275,6 +284,8 @@ export interface WeeklyClass extends CourseDetails, Geofence {
   minPct?: number
   /** Training: people not on the approved list may check in, and are flagged. Missing means no. */
   walkIns?: boolean
+  /** Training: the step-by-step course setup. Missing on courses made before it existed. */
+  setup?: CourseSetup
   /** Training: the course evaluation form link last shown to participants, offered again next time. */
   evalUrl?: string
   /** Meetings that were called off: key is meetingKey(date, slot), value is the reason. */

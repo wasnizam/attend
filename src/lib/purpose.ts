@@ -186,3 +186,6 @@ export function applyTerms(text: string, lang: 'en' | 'ms', keepShifts = false):
   if (purpose === 'workplace' && !shiftMode && !keepShifts) for (const [pattern, to] of OFFICE[lang]) out = out.replace(pattern, to)
   return out
 }
+
+/** Training: a course whose step-by-step setup was started but not finished. */
+export const setupPending = (cls: { setup?: { done: boolean } }) => has('listCheck') && Boolean(cls.setup) && !cls.setup!.done

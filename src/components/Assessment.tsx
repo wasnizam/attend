@@ -14,7 +14,7 @@ import { t } from '../lib/i18n'
 import type { Session, WeeklyClass } from '../lib/types'
 import { Button, Card, ErrorNote, Stat, friendlyError, inputClass } from './ui'
 
-const useAssessment = (classId: string | null | undefined) =>
+export const useAssessment = (classId: string | null | undefined) =>
   useLive<Assessment | null>(classId ? (onData, onError) => subscribeAssessment(classId, onData, onError) : null, [classId])
 
 /** Live session (trainer): open the pre-test or post-test for everyone who checked in, and close it. */
@@ -51,7 +51,7 @@ export function AssessmentControl({ session }: { session: Session }) {
       {!a || a.questions.length === 0 ? (
         <p className="mt-1 text-sm text-muted">
           {t('Write the questions in the course report first.')}{' '}
-          <Link to={`/app/timetable/${session.classId}/report?tool=tests`} className="font-medium text-accent">{t('Write questions')}</Link>
+          <Link to={`/app/timetable/${session.classId}/setup?step=tests`} className="font-medium text-accent">{t('Write questions')}</Link>
         </p>
       ) : open ? (
         <>
@@ -95,7 +95,7 @@ export function AssessmentControl({ session }: { session: Session }) {
 const blank = (): Question => ({ text: '', options: ['', '', '', ''], answer: 0 })
 
 /** Course report (trainer): write the questions and passing mark, and see everyone's before and after. */
-export function AssessmentPanel({ cls, people }: { cls: WeeklyClass; people: { key: string; studentId: string; studentName: string }[] }) {
+export function AssessmentPanel({ cls, people, setup = false }: { cls: WeeklyClass; people: { key: string; studentId: string; studentName: string }[]; /** Course setup: the questions only, no results. */ setup?: boolean }) {
   const viewer = useProfile()
   const assessment = useAssessment(cls.id)
   const answers = useLive<Answers[]>((onData, onError) => subscribeAnswers(cls.id, cls.organisationId, viewer, onData, onError), [cls.id, cls.organisationId, viewer.id, viewer.role])
@@ -212,9 +212,10 @@ export function AssessmentPanel({ cls, people }: { cls: WeeklyClass; people: { k
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setEditing({ questions: a!.questions, passMark: a!.passMark })}>{t('Edit questions')}</Button>
-          <Button variant="secondary" onClick={exportSheet}>{t('Export for Excel')}</Button>
+          {!setup && <Button variant="secondary" onClick={exportSheet}>{t('Export for Excel')}</Button>}
         </div>
       </div>
+      {setup ? null : (<>
       {phones > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-canvas px-4 py-3 text-sm">
           <span className="text-muted">{sent || t('Participants see their own scores on their phone when the post-test closes. Changed a correct answer? Send them again.')}</span>
@@ -255,6 +256,7 @@ export function AssessmentPanel({ cls, people }: { cls: WeeklyClass; people: { k
           </tbody>
         </table>
       </div>
+      </>)}
     </Card>
   )
 }

@@ -6,6 +6,7 @@ import { useProfile } from '../hooks/useAuth'
 import { usePresentCount } from '../hooks/useSessions'
 import { courseLine, effectiveStatus, formatDate, formatPercent, formatRange, headcount, percent } from '../lib/format'
 import { t } from '../lib/i18n'
+import { setupPending } from '../lib/purpose'
 import { rotatePref } from '../lib/prefs'
 import type { CourseDetails, Session, Slot, WeeklyClass } from '../lib/types'
 import { Button, Card, ErrorNote, StatusBadge, buttonClass, friendlyError } from './ui'
@@ -153,6 +154,11 @@ export function ClassCard({ cls, slot, date }: { cls: WeeklyClass; slot: Slot; d
             ? t('{n} expected', { n: cls.expected })
             : t('Ready when you are')}
       </p>
+      {setupPending(cls) && (
+        <Link to={`/app/timetable/${cls.id}/setup`} className="mt-3 block rounded-lg bg-[#fff4d6] px-4 py-2 text-sm font-medium text-[#8a5a00]">
+          {t('Finish setting up')} ›
+        </Link>
+      )}
       <div className="mt-5 space-y-3">
         <ErrorNote>{error}</ErrorNote>
         <Button size="lg" block busy={busy} onClick={start}>

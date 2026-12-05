@@ -13,7 +13,7 @@ import {
 import type { Session, WeeklyClass } from '../lib/types'
 import { Button, Card, ErrorNote, Stat, friendlyError, inputClass } from './ui'
 
-const useSurvey = (classId: string | null | undefined) =>
+export const useSurvey = (classId: string | null | undefined) =>
   useLive<Survey | null>(classId ? (onData, onError) => subscribeSurvey(classId, onData, onError) : null, [classId])
 
 const fmt = (n: number | null) => (n === null ? '—' : n.toFixed(1))
@@ -48,7 +48,7 @@ export function SurveyLive({ session }: { session: Session }) {
     return (
       <p className="mt-1 text-sm text-muted">
         {t('Dobry’s own course evaluation is not set up for this course.')}{' '}
-        <Link to={`/app/timetable/${session.classId}/report?tool=evaluation`} className="font-medium text-accent">{t('Set it up')}</Link>
+        <Link to={`/app/timetable/${session.classId}/setup?step=evaluation`} className="font-medium text-accent">{t('Set it up')}</Link>
       </p>
     )
   }
@@ -70,7 +70,7 @@ export function SurveyLive({ session }: { session: Session }) {
 }
 
 /** Course report (trainer): choose to use the evaluation, change its statements, and see the results. */
-export function SurveyPanel({ cls, people }: { cls: WeeklyClass; people: { key: string; studentId: string; studentName: string }[] }) {
+export function SurveyPanel({ cls, people, setup = false }: { cls: WeeklyClass; people: { key: string; studentId: string; studentName: string }[]; /** Course setup: the statements only, no results. */ setup?: boolean }) {
   const viewer = useProfile()
   const survey = useSurvey(cls.id)
   const responses = useLive<SurveyResponse[]>((onData, onError) => subscribeResponses(cls.id, cls.organisationId, viewer, onData, onError), [cls.id, cls.organisationId, viewer.id, viewer.role])
@@ -192,6 +192,7 @@ export function SurveyPanel({ cls, people }: { cls: WeeklyClass; people: { key: 
           {sum.responses > 0 && <Button variant="secondary" onClick={exportSheet}>{t('Export for Excel')}</Button>}
         </div>
       </div>
+      {setup ? null : (<>
       <div className="grid grid-cols-3 gap-2">
         <Stat label={t('Answered')} value={sum.responses} />
         <Stat label={t('Overall (1 to 5)')} value={fmt(sum.overall)} />
@@ -251,6 +252,7 @@ export function SurveyPanel({ cls, people }: { cls: WeeklyClass; people: { key: 
           {t('Stop using the course evaluation')}
         </button>
       )}
+      </>)}
     </Card>
   )
 }

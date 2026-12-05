@@ -4,7 +4,7 @@ import { WorkHours } from '../components/WorkHours'
 import { useMyClasses } from '../hooks/useClasses'
 import { WEEK, classSlots, courseLine, dayName, formatDate, formatDays, formatRange, isoDate } from '../lib/format'
 import { t } from '../lib/i18n'
-import { has } from '../lib/purpose'
+import { has, setupPending } from '../lib/purpose'
 import type { WeeklyClass } from '../lib/types'
 
 function ClassLinks({ c }: { c: WeeklyClass }) {
@@ -14,6 +14,12 @@ function ClassLinks({ c }: { c: WeeklyClass }) {
       <Link to={`/app/timetable/${c.rosterFrom || c.id}/students`} className={pill}>
         {c.rosterFrom ? t('Shared student list') : c.rosterCount ? t('{n} students', { n: c.rosterCount }) : t('+ Student list')}
       </Link>
+      {/* Training: the step-by-step course setup, flagged while it is unfinished. */}
+      {has('listCheck') && (
+        <Link to={`/app/timetable/${c.id}/setup${c.setup?.done === false ? '' : '?step=review'}`} className={setupPending(c) ? 'rounded-md bg-[#fff4d6] px-3 py-1.5 text-sm font-medium text-[#8a5a00]' : pill}>
+          {setupPending(c) ? t('Finish setting up') : t('Course setup')}
+        </Link>
+      )}
       {/* A workplace has one report: the monthly one. */}
       {!has('clock') && (
         <Link to={`/app/timetable/${c.id}/report`} className={pill}>

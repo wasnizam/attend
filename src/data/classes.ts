@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { addDays, classSessionId, classSlots, inSemester, meetingKey, parseDate } from '../lib/format'
-import type { ClassKind, Delivery, GeoMode, Session, Slot, UserProfile, WeeklyClass } from '../lib/types'
+import type { ClassKind, CourseSetup, Delivery, GeoMode, Session, Slot, UserProfile, WeeklyClass } from '../lib/types'
 import { endSession, newSessionData, startSession } from './sessions'
 
 export interface ClassInput {
@@ -92,6 +92,13 @@ export const setThresholds = (id: string, warnPct: number, barPct: number) =>
 
 /** Training: the share of the course hours a participant must attend. */
 export const setMinPct = (id: string, minPct: number) => updateDoc(doc(classes, id), { minPct })
+
+/** Training: records a step of the course setup. */
+export const saveSetup = (id: string, patch: Partial<CourseSetup>) =>
+  updateDoc(doc(classes, id), Object.fromEntries(Object.entries(patch).map(([k, v]) => [`setup.${k}`, v])))
+
+/** Training: the course's own evaluation form link, kept so the live session can show it. */
+export const setCourseEvalUrl = (id: string, url: string | null) => updateDoc(doc(classes, id), { evalUrl: url ?? deleteField() })
 
 /**
  * Training: whether people not on the course's list may check in (and be flagged). A day that is

@@ -8,6 +8,7 @@ import type { AgendaItem } from '../lib/agenda'
 import { courseLine, formatPercent, formatRange, formatTime, parseDate, percent, headcount } from '../lib/format'
 import { t } from '../lib/i18n'
 import { rotatePref } from '../lib/prefs'
+import { setupPending } from '../lib/purpose'
 import type { Session } from '../lib/types'
 import { STATE_DOT } from './DayAgenda'
 import { MeetingActions } from './MeetingActions'
@@ -119,6 +120,12 @@ export function TodayHero({ item, now }: { item: AgendaItem; now: number }) {
             </Button>
           )}
         </div>
+        {!live && item.due && setupPending(item.due.cls) && (
+          <Link to={`/app/timetable/${item.due.cls.id}/setup`} className="mt-4 flex items-center justify-between gap-2 rounded-lg bg-[#fff4d6] px-4 py-3 text-sm text-[#8a5a00]">
+            <span>{t('This course is not fully set up yet (participants, tests, evaluation).')}</span>
+            <span className="shrink-0 font-semibold">{t('Finish setting up')} ›</span>
+          </Link>
+        )}
         <div className="mt-3 empty:hidden">
           <ErrorNote>{error}</ErrorNote>
         </div>

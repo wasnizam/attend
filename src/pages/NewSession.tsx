@@ -4,7 +4,7 @@ import { Button, Card, EmptyState, ErrorNote, Field, PageLoader, friendlyError, 
 import { type Fence, LocationPicker } from '../components/LocationPicker'
 import { UpgradeNote } from '../components/Paid'
 import { subscribeOrgUsers } from '../data/account'
-import { createClass, deleteClass, handOver, setClassGeofence, updateClass } from '../data/classes'
+import { createClass, deleteClass, handOver, saveSetup, setClassGeofence, updateClass } from '../data/classes'
 import { useLive } from '../hooks/useLive'
 import type { UserProfile } from '../lib/types'
 import { createSession, singleSessionsInMonth } from '../data/sessions'
@@ -162,7 +162,11 @@ function SessionForm({ editing }: { editing?: WeeklyClass }) {
         }
         const id = await createClass(profile, { ...details, ...work, kind, slots, startDate: semStart, endDate: semEnd })
         if (clock && fence) await setClassGeofence(id, fence)
-        navigate(rosterFrom ? '/app/timetable' : `/app/timetable/${id}/students`)
+        // Training: straight into the step-by-step setup (list, attendance rule, tests, evaluation).
+        if (has('listCheck') && !rosterFrom) {
+          await saveSetup(id, { done: false })
+          navigate(`/app/timetable/${id}/setup`)
+        } else navigate(rosterFrom ? '/app/timetable' : `/app/timetable/${id}/students`)
       } else {
         const single = limitFor('sessions')
         if (single !== undefined && (await singleSessionsInMonth(profile, date)) >= single) {

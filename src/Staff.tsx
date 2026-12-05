@@ -23,6 +23,7 @@ import { Payroll } from './pages/Payroll'
 import { Schedule } from './pages/Schedule'
 import { Setup } from './pages/Setup'
 import { Report } from './pages/Report'
+import { CourseSetup } from './pages/CourseSetup'
 import { Reports } from './pages/Reports'
 import { Roster } from './pages/Roster'
 import { SessionDetail } from './pages/SessionDetail'
@@ -144,6 +145,7 @@ export default function Staff() {
             <Route path="/app/timetable/:classId" element={<NewSession />} />
             <Route path="/app/timetable/:classId/students" element={<Roster />} />
             <Route path="/app/timetable/:classId/report" element={<Report />} />
+            <Route path="/app/timetable/:classId/setup" element={<CourseSetup />} />
             <Route path="/app/account" element={<Account />} />
             <Route path="/app/calendar" element={<Calendar />} />
             <Route path="/app/overview" element={<Overview />} />
