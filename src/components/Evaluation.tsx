@@ -4,6 +4,7 @@ import { useEditableClasses } from '../hooks/useClasses'
 import { useLive } from '../hooks/useLive'
 import { t } from '../lib/i18n'
 import type { Session, SessionLink } from '../lib/types'
+import { SurveyLive } from './Survey'
 import { Button, Card, ErrorNote, buttonClass, friendlyError, inputClass } from './ui'
 
 /** A pasted link as a plain https address, or null if it is not one. */
@@ -62,7 +63,9 @@ export function EvaluationControl({ session }: { session: Session }) {
 
   return (
     <div className="mt-3 rounded-lg border border-line p-4">
-      <p className="font-semibold">{t('Course evaluation form')}</p>
+      <p className="font-semibold">{t('Course evaluation')}</p>
+      <SurveyLive session={session} />
+      <p className="mt-4 border-t border-line pt-3 text-sm font-semibold">{t('A form you were given (link)')}</p>
       {showing ? (
         <>
           <p className="mt-1 text-sm text-muted">
@@ -73,7 +76,7 @@ export function EvaluationControl({ session }: { session: Session }) {
         </>
       ) : (
         <>
-          <p className="mt-1 text-sm text-muted">{t('Paste the link to the evaluation form you were given for this course. Participants get a button to open it, under their test scores.')}</p>
+          <p className="mt-1 text-sm text-muted">{t('Such as the funder’s evaluation form. Participants get a button to open it, under their test scores.')}</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <input
               type="url"
@@ -102,7 +105,7 @@ export function EvaluationPrompt({ token }: { token: string }) {
   return (
     <Card className="mt-4 space-y-3 p-5">
       <div>
-        <p className="font-semibold">{t('Course evaluation')}</p>
+        <p className="font-semibold">{t('Evaluation form')}</p>
         <p className="mt-1 text-sm text-muted">{t('Your trainer asks you to fill in the course evaluation form.')}</p>
       </div>
       <a href={url} target="_blank" rel="noopener noreferrer" className={buttonClass({ size: 'lg', block: true })}>

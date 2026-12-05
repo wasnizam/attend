@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AssessmentPanel } from '../components/Assessment'
+import { SurveyPanel } from '../components/Survey'
 import { STATUS_LABEL } from '../components/AttendanceList'
 import { AttendanceTrend, LevelBar, LevelTag } from '../components/charts'
 import { CertificatesPanel } from '../components/Certificates'
@@ -72,7 +73,9 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
   // The two semester tools open in place, one at a time.
   // A link from the live session (?tool=tests) opens the pre-test and post-test straight away.
   const [params] = useSearchParams()
-  const [tool, setTool] = useState<'uni' | 'letters' | 'certs' | 'tests' | null>(params.get('tool') === 'tests' && has('assessment') ? 'tests' : null)
+  const [tool, setTool] = useState<'uni' | 'letters' | 'certs' | 'tests' | 'evaluation' | null>(
+    params.get('tool') === 'tests' && has('assessment') ? 'tests' : params.get('tool') === 'evaluation' && has('evaluation') ? 'evaluation' : null,
+  )
   const [search, setSearch] = useState('')
   const [making, setMaking] = useState(false)
   const profile = useProfile()
@@ -357,6 +360,11 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
                 {t('Pre-test and post-test')}
               </Button>
             )}
+            {has('evaluation') && (
+              <Button variant={tool === 'evaluation' ? 'primary' : 'secondary'} onClick={() => setTool(tool === 'evaluation' ? null : 'evaluation')} aria-expanded={tool === 'evaluation'}>
+                {t('Course evaluation')}
+              </Button>
+            )}
             {!has('clock') && (
               <Button variant={tool === 'certs' ? 'primary' : 'secondary'} onClick={() => setTool(tool === 'certs' ? null : 'certs')} aria-expanded={tool === 'certs'}>
                 {t('Certificates')}
@@ -371,6 +379,9 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
               minimum={minimum ? minPct : undefined}
               people={rows.filter((r) => !r.to).map((r) => ({ key: r.key, name: r.studentName, id: r.studentId, rate: r.rate }))}
             />
+          )}
+          {tool === 'evaluation' && has('evaluation') && (
+            <SurveyPanel cls={cls} people={rows.filter((r) => !r.to).map((r) => ({ key: r.key, studentId: r.studentId, studentName: r.studentName }))} />
           )}
           {tool === 'tests' && has('assessment') && (
             <AssessmentPanel cls={cls} people={rows.filter((r) => !r.to).map((r) => ({ key: r.key, studentId: r.studentId, studentName: r.studentName }))} />

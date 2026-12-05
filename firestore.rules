@@ -396,6 +396,63 @@ service cloud.firestore {
         && (resource.data.ownerId == request.auth.uid || me().role == 'admin');
     }
 
+    // ---------- course evaluation (training) ----------
+
+    // The course's evaluation statements. Nothing secret, but only its manager changes it.
+    match /evaluations/{classId} {
+      allow read, delete: if courseManager(classId);
+      allow create, update: if courseManager(classId)
+        && request.resource.data.keys().hasOnly(['statements', 'questions', 'organisationId', 'ownerId', 'updatedAt'])
+        && request.resource.data.organisationId == get(/databases/$(database)/documents/classes/$(classId)).data.organisationId
+        && request.resource.data.ownerId == get(/databases/$(database)/documents/classes/$(classId)).data.ownerId
+        && request.resource.data.statements is list && request.resource.data.statements.size() <= 40
+        && request.resource.data.questions is list && request.resource.data.questions.size() <= 5;
+    }
+
+    // The evaluation open on a live session, under its token like the pre-test and post-test.
+    match /evaluationForms/{token} {
+      allow get: if true;
+      allow create, update: if signedIn()
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.token == token
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.classId == request.resource.data.classId
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.organisationId == request.resource.data.organisationId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.token == token
+        && request.resource.data.keys().hasOnly(['token', 'sessionId', 'classId', 'organisationId', 'ownerId', 'statements', 'questions'])
+        && request.resource.data.statements is list && request.resource.data.statements.size() <= 40
+        && request.resource.data.questions is list && request.resource.data.questions.size() <= 5;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function shortText(list, i) {
+      return list.size() <= i || (list[i] is string && list[i].size() <= 1000);
+    }
+
+    // A participant's evaluation: once, while it is open on a live session they checked in to.
+    // Every statement rated 1 to 5; the open answers are optional and short.
+    function validResponse(responseId) {
+      let d = request.resource.data;
+      let f = get(/databases/$(database)/documents/evaluationForms/$(d.token)).data;
+      let s = get(/databases/$(database)/documents/sessions/$(d.sessionId)).data;
+      return d.keys().hasOnly(['classId', 'studentKey', 'sessionId', 'token', 'organisationId', 'ownerId', 'ratings', 'comments', 'timestamp'])
+        && d.studentKey is string && d.studentKey.matches('^[A-Z0-9._-]{1,40}$')
+        && responseId == d.classId + '_' + d.studentKey
+        && d.timestamp == request.time
+        && f.classId == d.classId && f.sessionId == d.sessionId
+        && f.organisationId == d.organisationId && f.ownerId == d.ownerId
+        && s.status == 'active' && s.token == d.token
+        && d.ratings is list && d.ratings.size() == f.statements.size() && d.ratings.hasOnly([1, 2, 3, 4, 5])
+        && d.comments is list && d.comments.size() <= f.questions.size()
+        && shortText(d.comments, 0) && shortText(d.comments, 1) && shortText(d.comments, 2) && shortText(d.comments, 3) && shortText(d.comments, 4)
+        && exists(/databases/$(database)/documents/attendance/$(d.sessionId + '_' + d.studentKey));
+    }
+    match /evaluationResponses/{responseId} {
+      allow create: if validResponse(responseId);
+      allow read, delete: if memberOf(resource.data.organisationId)
+        && (resource.data.ownerId == request.auth.uid || me().role == 'admin');
+    }
+
     // A participant's own scores, written by the trainer when the post-test closes. Stored under
     // the random receipt the participant's phone made when handing in the post-test, so only that
     // phone can find it (it cannot be listed, and the receipt cannot be guessed).

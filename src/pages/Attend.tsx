@@ -12,6 +12,7 @@ import { buzzSuccess, inNativeApp } from '../lib/native'
 import { setPurpose } from '../lib/purpose'
 import { AssessmentPrompt, MyScoreCard } from '../components/Assessment'
 import { EvaluationPrompt } from '../components/Evaluation'
+import { SurveyPrompt } from '../components/Survey'
 import type { SessionLink } from '../lib/types'
 
 const REMEMBER_KEY = 'attend.me'
@@ -268,6 +269,7 @@ export default function Attend() {
             {leaving && <ClockOutCard link={link} studentId={studentId} since={result.time} justIn />}
             <PresencePrompt token={link.token} studentId={studentId} />
             {link.purpose === 'training' && <AssessmentPrompt token={link.token} studentId={studentId} active={link.status === 'active'} />}
+            {link.purpose === 'training' && <SurveyPrompt token={link.token} studentId={studentId} active={link.status === 'active'} />}
             {link.purpose === 'training' && <MyScoreCard token={link.token} studentId={studentId} />}
             {link.purpose === 'training' && <EvaluationPrompt token={link.token} />}
           </>
@@ -293,6 +295,7 @@ export default function Attend() {
             {leaving && <ClockOutCard link={link} studentId={studentId} since={result.time} code={usedCode} />}
             <PresencePrompt token={link.token} studentId={studentId} />
             {link.purpose === 'training' && <AssessmentPrompt token={link.token} studentId={studentId} active={link.status === 'active'} />}
+            {link.purpose === 'training' && <SurveyPrompt token={link.token} studentId={studentId} active={link.status === 'active'} />}
             {link.purpose === 'training' && <MyScoreCard token={link.token} studentId={studentId} />}
             {link.purpose === 'training' && <EvaluationPrompt token={link.token} />}
           </>

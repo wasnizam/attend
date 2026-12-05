@@ -1073,6 +1073,50 @@ describe('participant details (training)', () => {
   })
 })
 
+describe('course evaluation (training)', () => {
+  const form = (extra = {}) => ({ token: 'ABC234', sessionId: 'live', classId: 'course', organisationId: 'orgA', ownerId: 'lecA', statements: [{ section: 'course', text: 'A' }, { section: 'trainer', text: 'B' }], questions: ['Comments?'], ...extra })
+  const reply = (key: string, extra = {}) => ({ classId: 'course', studentKey: key, sessionId: 'live', token: 'ABC234', organisationId: 'orgA', ownerId: 'lecA', ratings: [5, 4], comments: ['Good'], timestamp: serverTimestamp(), ...extra })
+  beforeEach(() =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'classes/course'), { organisationId: 'orgA', ownerId: 'lecA', name: 'Safety', days: [1], slots: [{ day: 1, startTime: '09:00', endTime: '17:00' }] })
+      await updateDoc(doc(db, 'sessions/live'), { classId: 'course' })
+    }),
+  )
+
+  it('only the course’s manager (or an admin) sets up the statements', async () => {
+    const s = { statements: [{ section: 'course', text: 'A' }], questions: [], organisationId: 'orgA', ownerId: 'lecA' }
+    await assertSucceeds(setDoc(doc(as('lecA'), 'evaluations/course'), s))
+    await assertSucceeds(getDoc(doc(as('adminA'), 'evaluations/course')))
+    await assertFails(getDoc(doc(anon(), 'evaluations/course')))
+    await assertFails(setDoc(doc(as('lecA2'), 'evaluations/course'), s))
+    await assertFails(setDoc(doc(as('lecA'), 'evaluations/course'), { ...s, extra: 1 }))
+  })
+
+  it('the session’s owner opens it for anyone with the QR', async () => {
+    await assertSucceeds(setDoc(doc(as('lecA'), 'evaluationForms/ABC234'), form()))
+    await assertSucceeds(getDoc(doc(anon(), 'evaluationForms/ABC234')))
+    await assertFails(setDoc(doc(as('lecA2'), 'evaluationForms/ABC234'), form({ ownerId: 'lecA2' })))
+    await assertFails(setDoc(doc(as('lecA'), 'evaluationForms/WRONG1'), form({ token: 'WRONG1' })))
+    await assertSucceeds(deleteDoc(doc(as('lecA'), 'evaluationForms/ABC234')))
+  })
+
+  it('someone who checked in answers once, rating every statement 1 to 5', async () => {
+    await assertFails(setDoc(doc(anon(), 'evaluationResponses/course_ST001'), reply('ST001')))
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'evaluationForms/ABC234'), form()))
+    await assertFails(setDoc(doc(anon(), 'evaluationResponses/course_ST001'), reply('ST001', { ratings: [6, 4] })))
+    await assertFails(setDoc(doc(anon(), 'evaluationResponses/course_ST001'), reply('ST001', { ratings: [5] })))
+    await assertFails(setDoc(doc(anon(), 'evaluationResponses/course_ST001'), reply('ST001', { comments: ['x'.repeat(1001)] })))
+    await assertFails(setDoc(doc(anon(), 'evaluationResponses/course_ST001'), reply('ST001', { comments: ['a', 'b'] })))
+    await assertSucceeds(setDoc(doc(anon(), 'evaluationResponses/course_ST001'), reply('ST001')))
+    await assertFails(setDoc(doc(anon(), 'evaluationResponses/course_ST001'), reply('ST001', { ratings: [1, 1] })))
+    await assertFails(setDoc(doc(anon(), 'evaluationResponses/course_ST999'), reply('ST999')))
+    await assertFails(getDoc(doc(anon(), 'evaluationResponses/course_ST001')))
+    await assertSucceeds(getDoc(doc(as('lecA'), 'evaluationResponses/course_ST001')))
+    await assertFails(getDoc(doc(as('lecA2'), 'evaluationResponses/course_ST001')))
+  })
+})
+
 describe('course evaluation link (training)', () => {
   it('the session’s owner shows a plain https link on the QR page; nothing else gets through', async () => {
     const link = doc(as('lecA'), 'sessionLinks/ABC234')
