@@ -328,9 +328,12 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
           </div>
 
           <div className="flex flex-wrap gap-2 print:hidden">
-            <Button variant={tool === 'uni' ? 'primary' : 'secondary'} onClick={() => setTool(tool === 'uni' ? null : 'uni')} aria-expanded={tool === 'uni'}>
-              {t('Export for university system')}
-            </Button>
+            {/* The university's own systems: only lecturers have one to fill in. */}
+            {rule && (
+              <Button variant={tool === 'uni' ? 'primary' : 'secondary'} onClick={() => setTool(tool === 'uni' ? null : 'uni')} aria-expanded={tool === 'uni'}>
+                {t('Export for university system')}
+              </Button>
+            )}
             {rule && (
               <Button variant={tool === 'letters' ? 'primary' : 'secondary'} onClick={() => setTool(tool === 'letters' ? null : 'letters')} aria-expanded={tool === 'letters'}>
                 {t('Letters and barring list')}
@@ -361,7 +364,7 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
               people={rows.filter((r) => !r.to).map((r) => ({ key: r.key, name: r.studentName, id: r.studentId, rate: r.rate }))}
             />
           )}
-          {tool === 'uni' && (allows('export') ? <UniExportPanel cls={cls} report={report} saved={savedTools} /> : <UpgradeNote what={t('Export to your university system is part of the paid plans.')} />)}
+          {tool === 'uni' && rule && (allows('export') ? <UniExportPanel cls={cls} report={report} saved={savedTools} /> : <UpgradeNote what={t('Export to your university system is part of the paid plans.')} />)}
           {tool === 'letters' && rule && (allows('pdf') ? <LettersPanel cls={cls} report={report} saved={savedTools} /> : <UpgradeNote what={t('Warning letters and the barring list are part of the paid plans.')} />)}
 
           <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
