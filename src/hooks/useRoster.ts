@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
 import { subscribePlan } from '../data/plans'
 import { subscribeRoster } from '../data/roster'
+import { subscribeDetails } from '../data/participantDetails'
+import type { ParticipantDetails } from '../lib/participantDetails'
+import { has } from '../lib/purpose'
 import { weekStart } from '../lib/format'
 import type { Absentee } from '../lib/csv'
 import type { RosterEntry } from '../lib/rosterImport'
@@ -14,6 +17,15 @@ export function useRoster(rosterId: string | null | undefined, organisationId: s
   return useLive<RosterEntry[]>(
     rosterId ? (onData, onError) => subscribeRoster(rosterId, organisationId, viewer, onData, onError) : null,
     [rosterId, organisationId, viewer.id, viewer.role],
+  )
+}
+
+/** Training: each participant's private details on a course's list, live. Idle elsewhere. */
+export function useDetails(rosterId: string | null | undefined, organisationId: string): Live<Map<string, ParticipantDetails>> {
+  const on = has('details') && Boolean(rosterId)
+  return useLive<Map<string, ParticipantDetails>>(
+    on ? (onData, onError) => subscribeDetails(rosterId!, organisationId, onData, onError) : null,
+    [rosterId, organisationId, on],
   )
 }
 

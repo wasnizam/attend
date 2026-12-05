@@ -307,6 +307,29 @@ service cloud.firestore {
         && d.days.hasOnly([0, 1, 2, 3, 4, 5, 6]);
     }
 
+    // Training: a participant's private details (ID or passport number, employer, citizenship,
+    // gender). Unlike the list above, nobody can look these up: only whoever manages the course
+    // now, or an admin of its organisation.
+    match /rosters/{rosterId}/details/{key} {
+      allow get, list: if memberOf(resource.data.organisationId)
+        && (get(/databases/$(database)/documents/classes/$(rosterId)).data.ownerId == request.auth.uid || me().role == 'admin');
+
+      allow create, update: if memberOf(request.resource.data.organisationId)
+        && request.resource.data.ownerId == get(/databases/$(database)/documents/classes/$(rosterId)).data.ownerId
+        && request.resource.data.organisationId == get(/databases/$(database)/documents/classes/$(rosterId)).data.organisationId
+        && (request.resource.data.ownerId == request.auth.uid || adminOf(request.resource.data.organisationId))
+        && request.resource.data.keys().hasOnly(['idNumber', 'employer', 'citizenship', 'gender', 'organisationId', 'ownerId'])
+        && key.matches('^[A-Z0-9._-]{1,40}$')
+        && request.resource.data.get('idNumber', '') is string && request.resource.data.get('idNumber', '').size() <= 30
+        && request.resource.data.get('employer', '') is string && request.resource.data.get('employer', '').size() <= 120
+        && request.resource.data.get('citizenship', '') is string && request.resource.data.get('citizenship', '').size() <= 40
+        && request.resource.data.get('gender', 'male') in ['male', 'female', 'other'];
+
+      // Checked against the course, so removing someone works whether or not they had details.
+      allow delete: if memberOf(get(/databases/$(database)/documents/classes/$(rosterId)).data.organisationId)
+        && (get(/databases/$(database)/documents/classes/$(rosterId)).data.ownerId == request.auth.uid || me().role == 'admin');
+    }
+
     // Public lookup: QR token -> session summary. This is the only thing a
     // participant can read about a session. Not listable.
     match /sessionLinks/{token} {

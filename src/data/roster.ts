@@ -1,6 +1,8 @@
 import { t } from '../lib/i18n'
 import { activePlan, limitFor, overLimit, paymentsOpen } from '../lib/plan'
 import { refreshUsage } from './billing'
+import { removeDetails } from './participantDetails'
+import { has } from '../lib/purpose'
 import { collection, doc, getDoc, getDocs, increment, onSnapshot, query, where, writeBatch } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { studentKey } from '../lib/format'
@@ -120,6 +122,8 @@ export async function removeFromRoster(cls: WeeklyClass, keys: string[]) {
     await batch.commit()
   }
   await setCount(cls.id, -keys.length)
+  // Training: their private details go with them.
+  if (has('details')) await removeDetails(cls, keys).catch(() => {})
   await syncOpenDays(cls, Math.max(0, (cls.rosterCount ?? keys.length) - keys.length)).catch(() => {})
 }
 

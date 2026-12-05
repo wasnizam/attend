@@ -1,4 +1,5 @@
 import { formatClock24, formatDate, minutesFor } from './format'
+import { DETAIL_FIELDS, DETAIL_LABEL, GENDER_LABEL, type ParticipantDetails } from './participantDetails'
 import { t } from './i18n'
 import type { AttendanceRecord, Session } from './types'
 import { saveFile } from './saveFile'
@@ -8,7 +9,8 @@ const STATUS = { present: 'Present', late: 'Late', excused: 'Excused', mc: 'MC' 
 
 function cell(value: string): string {
   // Names and IDs are typed by participants: neutralise spreadsheet formulas.
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  // (A number kept as text, ="0102…", is only digits: it is let through.)
+  const safe = /^[=+\-@\t\r]/.test(value) && !/^="\d{1,30}"$/.test(value) ? `'${value}` : value
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
@@ -54,9 +56,21 @@ export function downloadCsv(filename: string, csv: string, excel = false): Promi
 }
 
 /** A class's list of people, as a file: ID and name. */
-export function rosterCsv(list: { studentId: string; studentName: string; department?: string }[]): string {
+/** A long number, or one starting with 0, that a spreadsheet would otherwise turn into a number and spoil. */
+export const asText = (v: string) => (/^\d+$/.test(v) && (v.startsWith('0') || v.length > 11) ? `="${v}"` : v)
+
+/** The list as a sheet. Training: with each participant's details, in full (it is the trainer's own file). */
+export function rosterCsv(list: { studentKey?: string; studentId: string; studentName: string; department?: string }[], details?: Map<string, ParticipantDetails>): string {
   const dept = list.some((s) => s.department)
-  return [[t('Student ID'), t('Student Name'), ...(dept ? [t('Department')] : [])], ...list.map((s) => [s.studentId, s.studentName, ...(dept ? [s.department ?? ''] : [])])].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
+  const more = details && details.size > 0
+  const extra = (key = '') => {
+    const d = details?.get(key)
+    return [d?.idNumber ? asText(d.idNumber) : '', d?.employer ?? '', d?.citizenship ?? '', d?.gender ? t(GENDER_LABEL[d.gender]) : '']
+  }
+  return [
+    [t('Student ID'), t('Student Name'), ...(dept ? [t('Department')] : []), ...(more ? DETAIL_FIELDS.map((f) => t(DETAIL_LABEL[f])) : [])],
+    ...list.map((s) => [s.studentId, s.studentName, ...(dept ? [s.department ?? ''] : []), ...(more ? extra(s.studentKey) : [])]),
+  ].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }
 
 export function slug(text: string): string {

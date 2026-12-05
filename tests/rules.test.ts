@@ -1025,3 +1025,50 @@ describe('the payment keys', () => {
     await assertFails(updateDoc(doc(as('adminA'), 'organisations/orgA'), { stripeCustomerId: 'cus_x' }))
   })
 })
+
+describe('participant details (training)', () => {
+  const details = (extra = {}) => ({ idNumber: '010203-14-5678', employer: 'Acme', citizenship: 'Malaysia', gender: 'female', organisationId: 'orgA', ownerId: 'lecA', ...extra })
+  const path = 'rosters/course/details/P001'
+  const list = (uid: string) => getDocs(query(collection(as(uid), 'rosters/course/details'), where('organisationId', '==', 'orgA')))
+  beforeEach(() =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'classes/course'), { organisationId: 'orgA', ownerId: 'lecA', name: 'Food Handling', days: [1], slots: [{ day: 1, startTime: '09:00', endTime: '17:00' }] })
+      await setDoc(doc(ctx.firestore(), 'rosters/course/students/P001'), { studentKey: 'P001', studentId: 'P001', studentName: 'Aisyah', organisationId: 'orgA', ownerId: 'lecA' })
+    }),
+  )
+
+  it('the trainer and an admin can save and read them', async () => {
+    await assertSucceeds(setDoc(doc(as('lecA'), path), details()))
+    await assertSucceeds(getDoc(doc(as('lecA'), path)))
+    await assertSucceeds(list('lecA'))
+    await assertSucceeds(getDoc(doc(as('adminA'), path)))
+    await assertSucceeds(setDoc(doc(as('adminA'), path), details({ employer: 'Beta' })))
+  })
+
+  it('nobody else can read them: not anyone with the ID, a colleague, or another organisation', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), details()))
+    await assertFails(getDoc(doc(anon(), path)))
+    await assertFails(getDoc(doc(as('lecA2'), path)))
+    await assertFails(list('lecA2'))
+    await assertFails(getDoc(doc(as('lecB'), path)))
+    await assertFails(getDoc(doc(as('adminB'), path)))
+    // The list entry itself can still be looked up, as check-in needs: it holds no details.
+    await assertSucceeds(getDoc(doc(anon(), 'rosters/course/students/P001')))
+  })
+
+  it('only takes the known fields, within their limits', async () => {
+    await assertFails(setDoc(doc(as('lecA'), path), details({ salary: 5000 })))
+    await assertFails(setDoc(doc(as('lecA'), path), details({ idNumber: 'x'.repeat(31) })))
+    await assertFails(setDoc(doc(as('lecA'), path), details({ gender: 'unknown' })))
+    await assertFails(setDoc(doc(as('lecA'), path), details({ ownerId: 'lecA2' })))
+    await assertFails(setDoc(doc(as('lecA2'), path), details({ ownerId: 'lecA' })))
+    await assertFails(setDoc(doc(anon(), path), details()))
+    await assertSucceeds(setDoc(doc(as('lecA'), path), { organisationId: 'orgA', ownerId: 'lecA', employer: 'Acme' }))
+  })
+
+  it('the trainer can remove them, even when there were none', async () => {
+    await assertSucceeds(deleteDoc(doc(as('lecA'), 'rosters/course/details/NOBODY')))
+    await assertFails(deleteDoc(doc(as('lecA2'), path)))
+    await assertFails(deleteDoc(doc(as('lecB'), path)))
+  })
+})

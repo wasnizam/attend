@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { attendedMinutes, minutesFor } from '../src/lib/format'
 import { has, setPurpose } from '../src/lib/purpose'
 import { buildReport } from '../src/lib/report'
+import { detailsFromRows, detectDetails, maskId, tidyDetails } from '../src/lib/participantDetails'
+import { rosterCsv } from '../src/lib/csv'
 import type { AttendanceRecord, Session, WeeklyClass } from '../src/lib/types'
 
 const at = (time: string, date = '2026-12-07') => new Date(`${date}T${time}:00`).getTime()
@@ -88,5 +90,47 @@ describe('training minimum attendance (share of the course hours)', () => {
     const r = buildReport(course, held, records, roster)
     expect(r.minPct).toBeNull()
     expect(row(r, 'B')).toMatchObject({ rate: 100, below: false })
+  })
+})
+
+describe('participant details (training)', () => {
+  it('is a trainer feature only', () => {
+    setPurpose('training')
+    expect(has('details')).toBe(true)
+    setPurpose('workplace')
+    expect(has('details')).toBe(false)
+    setPurpose('education')
+    expect(has('details')).toBe(false)
+  })
+
+  it('masks all but the last four characters of an ID number', () => {
+    expect(maskId('900101-14-5678')).toBe('••••••-••-5678')
+    expect(maskId('A12345678')).toBe('•••••5678')
+    expect(maskId('1234')).toBe('••••')
+  })
+
+  it('finds the detail columns by their headings, in English or Malay', () => {
+    const rows = [
+      ['No.', 'Nama', 'No. KP', 'Syarikat', 'Warganegara', 'Jantina'],
+      ['P001', 'Aisyah Rahman', '010203-14-5678', 'Acme Sdn Bhd', 'Malaysia', 'P'],
+      ['P002', 'Ben Tan', 'K1234567', 'Beta Ltd', 'Singapore', 'Lelaki'],
+    ]
+    const cols = detectDetails(rows, [0, 1])
+    expect(cols).toEqual({ idNumber: 2, employer: 3, citizenship: 4, gender: 5 })
+    const d = detailsFromRows(rows, 0, cols, new Set(['P001', 'P002']))
+    expect(d.get('P001')).toEqual({ idNumber: '010203-14-5678', employer: 'Acme Sdn Bhd', citizenship: 'Malaysia', gender: 'female' })
+    expect(d.get('P002')?.gender).toBe('male')
+    expect(d.has('NO.')).toBe(false)
+  })
+
+  it('leaves out what is empty or unclear', () => {
+    expect(tidyDetails({ idNumber: '  ', employer: ' Acme  Sdn Bhd ', gender: 'maybe' })).toEqual({ employer: 'Acme Sdn Bhd' })
+  })
+
+  it('keeps number-only IDs whole in the exported sheet', () => {
+    setPurpose('training')
+    const sheet = rosterCsv([{ studentKey: 'P1', studentId: 'P1', studentName: 'A' }], new Map([['P1', { idNumber: '010203145678', gender: 'female' as const }]]))
+    expect(sheet).toContain('"=""010203145678"""')
+    expect(sheet).toContain('Female')
   })
 })

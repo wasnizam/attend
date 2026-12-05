@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { addToRoster } from '../data/roster'
+import { saveDetails } from '../data/participantDetails'
+import { DETAIL_FIELDS, DETAIL_LABEL, type DetailCols, NO_DETAIL_COLS, detailsFromRows, detectDetails, maskId } from '../lib/participantDetails'
 import { t } from '../lib/i18n'
 import { type ImportGrid, type RosterEntry, parseFile, parseText, toRoster, detectDepartment } from '../lib/rosterImport'
 import { has } from '../lib/purpose'
@@ -28,7 +30,13 @@ export function ListUploader({ cls, current, after }: Props) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  // Training: ID number, employer, citizenship and gender columns, when the sheet has them.
+  const [detailCols, setDetailCols] = useState<DetailCols>(NO_DETAIL_COLS)
   const found = useMemo(() => (grid ? toRoster(grid.rows, grid.idCol, grid.nameCol, grid.deptCol ?? -1) : []), [grid])
+  const details = useMemo(() => {
+    if (!grid || !has('details')) return new Map()
+    return detailsFromRows(grid.rows, grid.idCol, detailCols, new Set(found.map((s) => s.studentKey)))
+  }, [grid, detailCols, found])
   const width = grid ? Math.max(0, ...grid.rows.map((r) => r.length)) : 0
 
   const run = async (fn: () => Promise<void>) => {
@@ -48,6 +56,7 @@ export function ListUploader({ cls, current, after }: Props) {
     if (next.rows.length === 0) throw new Error(t('We could not find any students in {from}. Try an Excel or CSV file, or paste the list.', { from }))
     // Workplaces keep a department with each person when the sheet has one.
     setGrid({ ...next, deptCol: has('clock') ? detectDepartment(next.rows, next.idCol, next.nameCol) : -1 })
+    setDetailCols(has('details') ? detectDetails(next.rows, [next.idCol, next.nameCol]) : NO_DETAIL_COLS)
     setSource(from)
   }
 
@@ -60,6 +69,7 @@ export function ListUploader({ cls, current, after }: Props) {
   const save = () =>
     run(async () => {
       await addToRoster(cls, found, current)
+      if (details.size) await saveDetails(cls, [...details], true)
       setNotice(t('{n} students saved to the list.', { n: found.length }))
       setGrid(null)
       setPasted('')
@@ -102,6 +112,20 @@ export function ListUploader({ cls, current, after }: Props) {
                   </select>
                 </label>
               ))}
+              {has('details') &&
+                DETAIL_FIELDS.map((field) => (
+                  <label key={field} className="block text-xs font-medium text-muted">
+                    {t(DETAIL_LABEL[field])} <span className="font-normal">({t('optional')})</span>
+                    <select value={detailCols[field]} onChange={(e) => setDetailCols({ ...detailCols, [field]: Number(e.target.value) })} className={`${inputClass} mt-1`}>
+                      <option value={-1}>{t('None')}</option>
+                      {Array.from({ length: width }, (_, i) => (
+                        <option key={i} value={i}>
+                          {`${t('Column')} ${i + 1}: ${(field === 'idNumber' ? grid.rows.slice(0, 6).map((r) => (r[i] && /\d/.test(r[i]) ? maskId(r[i]) : r[i])) : grid.rows.slice(0, 6).map((r) => r[i])).filter(Boolean).slice(0, 2).join(', ').slice(0, 28) || t('empty')}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
             </div>
           )}
           {found.length === 0 ? (
@@ -117,6 +141,11 @@ export function ListUploader({ cls, current, after }: Props) {
                       <td className="tabular w-36 px-4 py-2 font-medium break-all">{s.studentId}</td>
                       <td className="px-4 py-2 break-words">{s.studentName}</td>
                       {s.department && <td className="px-4 py-2 text-muted">{s.department}</td>}
+                      {details.size > 0 && (
+                        <td className="px-4 py-2 text-xs text-muted">
+                          {[details.get(s.studentKey)?.idNumber && maskId(details.get(s.studentKey)!.idNumber!), details.get(s.studentKey)?.employer].filter(Boolean).join(' · ')}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

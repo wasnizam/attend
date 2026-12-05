@@ -1,12 +1,13 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ListUploader } from '../components/ListUploader'
+import { DetailsForm, DetailsLine } from '../components/ParticipantDetailsEditor'
 import { Button, Card, EmptyState, ErrorNote, Field, PageLoader, friendlyError } from '../components/ui'
 import { type Phones, resetPhone, subscribePhones } from '../data/phones'
 import { addToRoster, removeFromRoster } from '../data/roster'
 import { useLive } from '../hooks/useLive'
 import { useEditableClasses } from '../hooks/useClasses'
-import { useRoster } from '../hooks/useRoster'
+import { useDetails, useRoster } from '../hooks/useRoster'
 import { downloadCsv, rosterCsv, slug } from '../lib/csv'
 import { studentKey } from '../lib/format'
 import { t } from '../lib/i18n'
@@ -40,6 +41,10 @@ function RosterEditor({ cls }: { cls: WeeklyClass }) {
   const phones = useLive<Phones>(withDept ? (onData, onError) => subscribePhones(cls.organisationId, onData, onError) : null, [cls.organisationId, withDept])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Training: each participant's private details, and whose are being edited.
+  const withDetails = has('details')
+  const details = useDetails(cls.id, cls.organisationId)
+  const [editing, setEditing] = useState<string | null>(null)
 
   const current = roster.data ?? []
 
@@ -84,7 +89,7 @@ function RosterEditor({ cls }: { cls: WeeklyClass }) {
             {t('On the list')} <span className="tabular font-normal text-muted">· {current.length}</span>
           </h2>
           {current.length > 0 && (
-            <button onClick={() => downloadCsv(`${slug(cls.name)}-list-excel.csv`, rosterCsv(current), true)} className="ml-auto text-sm font-medium text-accent">
+            <button onClick={() => downloadCsv(`${slug(cls.name)}-list-excel.csv`, rosterCsv(current, withDetails ? details.data ?? new Map() : undefined), true)} className="ml-auto text-sm font-medium text-accent">
               {t('Export list')}
             </button>
           )}
@@ -120,12 +125,19 @@ function RosterEditor({ cls }: { cls: WeeklyClass }) {
           ) : (
             <ul className="divide-y divide-line rounded-lg border border-line text-sm">
               {current.map((s) => (
-                <li key={s.studentKey} className="flex items-center gap-3 py-1 pr-2 pl-4">
+                <li key={s.studentKey} className="py-1 pr-2 pl-4">
+                  <div className="flex items-center gap-3">
                   <span className="tabular w-28 shrink-0 font-medium break-all">{s.studentId}</span>
                   <span className="min-w-0 flex-1 break-words">
                     {s.studentName}
                     {s.department && <span className="block text-xs text-muted">{s.department}</span>}
+                    {withDetails && <DetailsLine details={details.data?.get(s.studentKey)} />}
                   </span>
+                  {withDetails && editing !== s.studentKey && (
+                    <button type="button" onClick={() => setEditing(s.studentKey)} className="shrink-0 text-xs font-medium text-accent hover:underline">
+                      {t('Details')}
+                    </button>
+                  )}
                   {phones.data?.byStaff.has(s.studentKey) && (
                     <button
                       disabled={busy}
@@ -147,6 +159,10 @@ function RosterEditor({ cls }: { cls: WeeklyClass }) {
                   >
                     ×
                   </button>
+                  </div>
+                  {withDetails && editing === s.studentKey && (
+                    <DetailsForm cls={cls} studentKey={s.studentKey} details={details.data?.get(s.studentKey)} onDone={() => setEditing(null)} />
+                  )}
                 </li>
               ))}
             </ul>
