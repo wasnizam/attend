@@ -373,3 +373,14 @@ export async function getSessionLink(token: string): Promise<SessionLink | null>
   const snap = await getDoc(doc(db, 'sessionLinks', clean))
   return snap.exists() ? ({ token: snap.id, ...snap.data() } as SessionLink) : null
 }
+
+/**
+ * Training: shows a course evaluation form on participants' phones, or stops (null). The link
+ * is also kept with the course, so its next session offers it again.
+ */
+export async function setEvalUrl(session: Pick<Session, 'token' | 'classId'>, url: string | null) {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'sessionLinks', session.token!), { evalUrl: url })
+  if (url && session.classId) batch.update(doc(db, 'classes', session.classId), { evalUrl: url })
+  await batch.commit()
+}

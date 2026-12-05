@@ -203,6 +203,8 @@ export interface SessionLink {
   rosterId?: string | null
   /** Workplace: "block" means only a person's own phone can clock them in. */
   phoneCheck?: 'flag' | 'block' | null
+  /** Training: a course evaluation form the trainer is showing participants, or null. */
+  evalUrl?: string | null
 }
 
 export interface AttendanceRecord {
@@ -263,6 +265,8 @@ export interface WeeklyClass extends CourseDetails, Geofence {
   barPct?: number
   /** Training: the share of the course hours a participant must attend. Missing means 75. */
   minPct?: number
+  /** Training: the course evaluation form link last shown to participants, offered again next time. */
+  evalUrl?: string
   /** Meetings that were called off: key is meetingKey(date, slot), value is the reason. */
   cancelled?: Record<string, string>
   /** Meetings that fall on a public holiday (meeting key → reason), kept by the holiday sync. */

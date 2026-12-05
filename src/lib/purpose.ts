@@ -41,6 +41,8 @@ export type Feature =
   | 'details'
   /** Training: a pre-test and post-test with the trainer's own questions, and each participant's improvement. */
   | 'assessment'
+  /** Training: a link to a course evaluation form (such as the funder's), shown on participants' phones. */
+  | 'evaluation'
   /**
    * Workplace, advanced: several shifts, people rotating between them, and the weekly shift
    * plan. Off by default: an ordinary office just has its working hours.
@@ -49,7 +51,7 @@ export type Feature =
 
 const FEATURES: Record<Purpose, Feature[]> = {
   education: ['recurring', 'classKind', 'barring', 'mc'],
-  training: ['recurring', 'mc', 'checkout', 'minimum', 'details', 'assessment'],
+  training: ['recurring', 'mc', 'checkout', 'minimum', 'details', 'assessment', 'evaluation'],
   events: [],
   workplace: ['recurring', 'mc', 'clock', 'checkout'],
 }

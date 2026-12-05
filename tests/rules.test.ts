@@ -1073,6 +1073,20 @@ describe('participant details (training)', () => {
   })
 })
 
+describe('course evaluation link (training)', () => {
+  it('the session’s owner shows a plain https link on the QR page; nothing else gets through', async () => {
+    const link = doc(as('lecA'), 'sessionLinks/ABC234')
+    await assertSucceeds(updateDoc(link, { evalUrl: 'https://example.com/form?id=1' }))
+    await assertSucceeds(getDoc(doc(anon(), 'sessionLinks/ABC234')))
+    await assertSucceeds(updateDoc(link, { evalUrl: null }))
+    await assertFails(updateDoc(link, { evalUrl: 'javascript:alert(1)' }))
+    await assertFails(updateDoc(link, { evalUrl: 'http://example.com' }))
+    await assertFails(updateDoc(link, { evalUrl: 'https://' + 'a'.repeat(500) }))
+    await assertFails(updateDoc(doc(as('lecA2'), 'sessionLinks/ABC234'), { evalUrl: 'https://example.com' }))
+    await assertFails(updateDoc(doc(anon(), 'sessionLinks/ABC234'), { evalUrl: 'https://example.com' }))
+  })
+})
+
 describe('pre-test and post-test (training)', () => {
   const paper = (extra = {}) => ({ token: 'ABC234', sessionId: 'live', classId: 'course', organisationId: 'orgA', ownerId: 'lecA', stage: 'pre', questions: [{ text: 'Q', options: ['a', 'b'] }], ...extra })
   const answer = (key: string, extra = {}) => ({ classId: 'course', stage: 'pre', studentKey: key, sessionId: 'live', token: 'ABC234', organisationId: 'orgA', ownerId: 'lecA', answers: [1], timestamp: serverTimestamp(), ...extra })

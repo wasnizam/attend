@@ -304,7 +304,14 @@ service cloud.firestore {
       return d.name is string && d.name.size() > 0 && d.name.size() <= 120
         && d.slots is list && d.slots.size() >= 1 && d.slots.size() <= 14
         && d.days is list && d.days.size() >= 1 && d.days.size() <= 7
-        && d.days.hasOnly([0, 1, 2, 3, 4, 5, 6]);
+        && d.days.hasOnly([0, 1, 2, 3, 4, 5, 6])
+        && (!('evalUrl' in d) || d.evalUrl == null || validEvalUrl(d.evalUrl));
+    }
+
+    // Training: the link to a course evaluation form (one the trainer was given, such as the
+    // funder's). Only a plain https address, so a participant's tap cannot run anything.
+    function validEvalUrl(u) {
+      return u is string && u.size() <= 500 && u.matches('^https://[^\\s<>"]+$');
     }
 
     // Training: a participant's private details (ID or passport number, employer, citizenship,
@@ -422,7 +429,8 @@ service cloud.firestore {
       // may flag that a code is required and open a presence check.
       allow update: if memberOf(resource.data.organisationId)
         && (resource.data.ownerId == request.auth.uid || me().role == 'admin')
-        && onlyChanges(['status', 'needsCode', 'checkpoint', 'geo', 'rosterId'])
+        && onlyChanges(['status', 'needsCode', 'checkpoint', 'geo', 'rosterId', 'evalUrl'])
+        && (!('evalUrl' in request.resource.data) || request.resource.data.evalUrl == null || validEvalUrl(request.resource.data.evalUrl))
         && (request.resource.data.status == resource.data.status
             || request.resource.data.status == 'ended');
     }
