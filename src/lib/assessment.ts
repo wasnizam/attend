@@ -37,6 +37,16 @@ export interface Answers {
   stage: Stage
   studentKey: string
   answers: number[]
+  /** Made by the participant's phone (post-test): where their own scores are written for them. */
+  receipt?: string
+}
+
+/** One participant's own result, at assessmentScores/{receipt}: what their phone shows them. */
+export interface MyScore {
+  pre: number | null
+  post: number
+  passMark: number
+  passed: boolean
 }
 
 export const DEFAULT_PASS = 50
@@ -104,4 +114,16 @@ export function averages(rows: AssessmentRow[]) {
     return v.length ? Math.round((v.reduce((s, x) => s + x, 0) / v.length) * 10) / 10 : null
   }
   return { pre: avg(rows.map((r) => r.pre)), post: avg(rows.map((r) => r.post)), passed: rows.filter((r) => r.passed).length, took: rows.filter((r) => r.post !== null).length }
+}
+
+/** For each post-test handed in with a receipt: the scores to put on that participant's phone. */
+export function scoresFor(answers: Answers[], a: Assessment): { receipt: string; studentKey: string; score: MyScore }[] {
+  const pre = new Map(answers.filter((x) => x.stage === 'pre').map((x) => [x.studentKey, x]))
+  return answers.flatMap((x) => {
+    if (x.stage !== 'post' || !x.receipt) return []
+    const post = score(x.answers, a.questions)
+    if (post === null) return []
+    const before = pre.get(x.studentKey)
+    return [{ receipt: x.receipt, studentKey: x.studentKey, score: { pre: before ? score(before.answers, a.questions) : null, post, passMark: a.passMark, passed: post >= a.passMark } }]
+  })
 }

@@ -2218,4 +2218,13 @@ export const ms: Record<string, string> = {
   "Classes and semesters": "Kelas dan semester",
   "Staff clock-in": "Kehadiran staf",
   "Choose carefully: this sets up your screens and reports.": "Pilih dengan teliti: ini menentukan skrin dan laporan anda.",
+  "Closing it shows each participant their own pre-test and post-test scores on their phone.": "Menutupnya memaparkan markah ujian pra dan ujian pasca setiap peserta di telefon mereka sendiri.",
+  "Scores sent to phones: {n}": "Markah dihantar ke telefon: {n}",
+  "Participants see their own scores on their phone when the post-test closes. Changed a correct answer? Send them again.": "Peserta melihat markah sendiri di telefon apabila ujian pasca ditutup. Tukar jawapan betul? Hantar semula.",
+  "Send scores again": "Hantar markah semula",
+  "Your pre-test and post-test scores show here when the trainer closes the post-test.": "Markah ujian pra dan ujian pasca anda dipaparkan di sini apabila jurulatih menutup ujian pasca.",
+  "Your test scores": "Markah ujian anda",
+  "Passed (passing mark {p}%)": "Lulus (markah lulus {p}%)",
+  "Not passed (passing mark {p}%)": "Tidak lulus (markah lulus {p}%)",
+  "Keep these if a course evaluation form asks for your pre-test and post-test scores.": "Simpan markah ini jika borang penilaian kursus meminta markah ujian pra dan ujian pasca anda.",
 }

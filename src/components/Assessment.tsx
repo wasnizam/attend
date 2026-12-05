@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { closePaper, openPaper, saveAssessment, submitAnswers, subscribeAnswers, subscribeAssessment, subscribePaper } from '../data/assessment'
+import { closePaper, openPaper, publishScores, saveAssessment, submitAnswers, subscribeAnswers, subscribeAssessment, subscribeMyScore, subscribePaper } from '../data/assessment'
 import { useProfile } from '../hooks/useAuth'
 import { useLive } from '../hooks/useLive'
 import {
-  type Answers, type Assessment, DEFAULT_PASS, MAX_OPTIONS, MAX_QUESTIONS, OPTION_MAX, type Paper, QUESTION_MAX, type Question, STAGES, STAGE_LABEL,
+  type Answers, type Assessment, DEFAULT_PASS, type MyScore, MAX_OPTIONS, MAX_QUESTIONS, OPTION_MAX, type Paper, QUESTION_MAX, type Question, STAGES, STAGE_LABEL,
   assessmentRows, averages, ready, tidyQuestions,
 } from '../lib/assessment'
 import { downloadCsv, slug, toCsv } from '../lib/csv'
@@ -58,7 +58,21 @@ export function AssessmentControl({ session }: { session: Session }) {
             {t('{stage} is open on everyone’s phone.', { stage: t(STAGE_LABEL[open]) })} <span className="tabular font-semibold text-ink">{t('{n} answered', { n: handedIn })}</span>
           </p>
           <ErrorNote>{error}</ErrorNote>
-          <Button className="mt-3" variant="secondary" busy={busy} onClick={() => run(() => closePaper(session.token!))}>{t('Close the test')}</Button>
+          {open === 'post' && <p className="mt-1 text-sm text-muted">{t('Closing it shows each participant their own pre-test and post-test scores on their phone.')}</p>}
+          <Button
+            className="mt-3"
+            variant="secondary"
+            busy={busy}
+            onClick={() =>
+              run(async () => {
+                const handed = answers.data ?? []
+                await closePaper(session.token!)
+                if (open === 'post' && a) await publishScores({ classId: session.classId!, organisationId: session.organisationId, ownerId: session.ownerId }, a, handed)
+              })
+            }
+          >
+            {t('Close the test')}
+          </Button>
         </>
       ) : (
         <>
@@ -87,6 +101,7 @@ export function AssessmentPanel({ cls, people }: { cls: WeeklyClass; people: { k
   const [editing, setEditing] = useState<{ questions: Question[]; passMark: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sent, setSent] = useState('')
 
   if (assessment.loading) return null
   if (assessment.error) return <ErrorNote>{t('The questions could not be loaded. Check your connection and reload.')}</ErrorNote>
@@ -158,6 +173,21 @@ export function AssessmentPanel({ cls, people }: { cls: WeeklyClass; people: { k
   }
 
   const rows = assessmentRows(people, answers.data ?? [], a!)
+  // Post-tests handed in on a phone that can show its owner their scores.
+  const phones = (answers.data ?? []).filter((x) => x.stage === 'post' && x.receipt).length
+  const send = async () => {
+    setBusy(true)
+    setError('')
+    setSent('')
+    try {
+      const n = await publishScores({ classId: cls.id, organisationId: cls.organisationId, ownerId: cls.ownerId }, a!, answers.data ?? [])
+      setSent(t('Scores sent to phones: {n}', { n }))
+    } catch (e) {
+      setError(friendlyError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   const avg = averages(rows)
   const sign = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${n.toFixed(1)}`)
   const exportSheet = () =>
@@ -184,6 +214,13 @@ export function AssessmentPanel({ cls, people }: { cls: WeeklyClass; people: { k
           <Button variant="secondary" onClick={exportSheet}>{t('Export for Excel')}</Button>
         </div>
       </div>
+      {phones > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-canvas px-4 py-3 text-sm">
+          <span className="text-muted">{sent || t('Participants see their own scores on their phone when the post-test closes. Changed a correct answer? Send them again.')}</span>
+          <Button variant="secondary" busy={busy} onClick={send}>{t('Send scores again')}</Button>
+        </div>
+      )}
+      <ErrorNote>{error}</ErrorNote>
       <div className="grid grid-cols-3 gap-2">
         <Stat label={t('Average before')} value={formatPercent(avg.pre)} />
         <Stat label={t('Average after')} value={formatPercent(avg.post)} />
@@ -242,7 +279,7 @@ export function AssessmentPrompt({ token, studentId, active }: { token: string; 
     return (
       <Card className="mt-4 p-5 text-center">
         <p className="font-semibold text-good">✓ {handedIn === 'done' ? t('{stage} handed in', { stage: title }) : t('You have already answered the {stage}', { stage: title.toLowerCase() })}</p>
-        <p className="mt-1 text-sm text-muted">{t('Your trainer will go through the results.')}</p>
+        <p className="mt-1 text-sm text-muted">{paper.stage === 'post' && handedIn === 'done' ? t('Your pre-test and post-test scores show here when the trainer closes the post-test.') : t('Your trainer will go through the results.')}</p>
       </Card>
     )
   }
@@ -251,9 +288,13 @@ export function AssessmentPrompt({ token, studentId, active }: { token: string; 
     setBusy(true)
     setError('')
     try {
-      const result = await submitAnswers(paper, studentId, paper.questions.map((_, i) => picked[i]))
+      const { result, receipt } = await submitAnswers(paper, studentId, paper.questions.map((_, i) => picked[i]))
       try {
         localStorage.setItem(memo, '1')
+        if (receipt) {
+          localStorage.setItem(scoreMemo(token, studentId), receipt)
+          window.dispatchEvent(new Event('dobry-score'))
+        }
       } catch {
         // A private window: it is only a reminder.
       }
@@ -283,6 +324,48 @@ export function AssessmentPrompt({ token, studentId, active }: { token: string; 
       ))}
       <ErrorNote>{error}</ErrorNote>
       <Button size="lg" block busy={busy} disabled={!complete} onClick={send}>{complete ? t('Hand in') : t('Answer every question to hand in')}</Button>
+    </Card>
+  )
+}
+
+const scoreMemo = (token: string, studentId: string) => `assess.score.${token}.${studentKey(studentId)}`
+const readMemo = (key: string) => {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Participant phone: their own pre-test and post-test scores, once the trainer closes the
+ * post-test. Only the phone that handed in the post-test has the receipt to find them.
+ */
+export function MyScoreCard({ token, studentId }: { token: string; studentId: string }) {
+  const key = scoreMemo(token, studentId)
+  const [receipt, setReceipt] = useState(() => readMemo(key))
+  const [mine, setMine] = useState<MyScore | null>(null)
+  useEffect(() => {
+    const again = () => setReceipt(readMemo(key))
+    again()
+    window.addEventListener('dobry-score', again)
+    return () => window.removeEventListener('dobry-score', again)
+  }, [key])
+  useEffect(() => (receipt ? subscribeMyScore(receipt, setMine) : setMine(null)), [receipt])
+  if (!mine) return null
+  const change = mine.pre === null ? null : Math.round((mine.post - mine.pre) * 10) / 10
+  return (
+    <Card className="mt-4 space-y-3 p-5">
+      <p className="font-semibold">{t('Your test scores')}</p>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label={t('Pre-test')} value={formatPercent(mine.pre)} />
+        <Stat label={t('Post-test')} value={formatPercent(mine.post)} />
+        <Stat label={t('Change')} value={change === null ? '—' : `${change > 0 ? '+' : ''}${change.toFixed(1)}`} />
+      </div>
+      <p className={`text-sm font-semibold ${mine.passed ? 'text-good' : 'text-bad'}`}>
+        {mine.passed ? t('Passed (passing mark {p}%)', { p: mine.passMark }) : t('Not passed (passing mark {p}%)', { p: mine.passMark })}
+      </p>
+      <p className="text-xs text-muted">{t('Keep these if a course evaluation form asks for your pre-test and post-test scores.')}</p>
     </Card>
   )
 }

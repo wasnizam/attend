@@ -372,7 +372,8 @@ service cloud.firestore {
       let d = request.resource.data;
       let p = get(/databases/$(database)/documents/assessmentPapers/$(d.token)).data;
       let s = get(/databases/$(database)/documents/sessions/$(d.sessionId)).data;
-      return d.keys().hasOnly(['classId', 'stage', 'studentKey', 'sessionId', 'token', 'organisationId', 'ownerId', 'answers', 'timestamp'])
+      return d.keys().hasOnly(['classId', 'stage', 'studentKey', 'sessionId', 'token', 'organisationId', 'ownerId', 'answers', 'timestamp', 'receipt'])
+        && (!('receipt' in d) || (d.receipt is string && d.receipt.matches('^[A-Z0-9]{24}$')))
         && d.studentKey is string && d.studentKey.matches('^[A-Z0-9._-]{1,40}$')
         && answerId == d.classId + '_' + d.stage + '_' + d.studentKey
         && d.timestamp == request.time
@@ -386,6 +387,22 @@ service cloud.firestore {
       allow create: if validAnswers(answerId);
       allow read, delete: if memberOf(resource.data.organisationId)
         && (resource.data.ownerId == request.auth.uid || me().role == 'admin');
+    }
+
+    // A participant's own scores, written by the trainer when the post-test closes. Stored under
+    // the random receipt the participant's phone made when handing in the post-test, so only that
+    // phone can find it (it cannot be listed, and the receipt cannot be guessed).
+    match /assessmentScores/{receipt} {
+      allow get: if true;
+      allow create, update: if courseManager(request.resource.data.classId)
+        && request.resource.data.keys().hasOnly(['classId', 'studentKey', 'organisationId', 'ownerId', 'pre', 'post', 'passMark', 'passed', 'updatedAt'])
+        && request.resource.data.organisationId == get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.organisationId
+        && request.resource.data.ownerId == get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.ownerId
+        && get(/databases/$(database)/documents/assessmentAnswers/$(request.resource.data.classId + '_post_' + request.resource.data.studentKey)).data.receipt == receipt
+        && (request.resource.data.pre == null || request.resource.data.pre is number)
+        && request.resource.data.post is number
+        && request.resource.data.passMark is int && request.resource.data.passed is bool;
+      allow delete: if courseManager(resource.data.classId);
     }
 
     // Public lookup: QR token -> session summary. This is the only thing a

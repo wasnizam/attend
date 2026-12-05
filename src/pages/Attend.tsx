@@ -10,7 +10,7 @@ import { type Position, getPosition } from '../lib/geo'
 import { t, tPlain } from '../lib/i18n'
 import { buzzSuccess, inNativeApp } from '../lib/native'
 import { setPurpose } from '../lib/purpose'
-import { AssessmentPrompt } from '../components/Assessment'
+import { AssessmentPrompt, MyScoreCard } from '../components/Assessment'
 import type { SessionLink } from '../lib/types'
 
 const REMEMBER_KEY = 'attend.me'
@@ -267,6 +267,7 @@ export default function Attend() {
             {leaving && <ClockOutCard link={link} studentId={studentId} since={result.time} justIn />}
             <PresencePrompt token={link.token} studentId={studentId} />
             {link.purpose === 'training' && <AssessmentPrompt token={link.token} studentId={studentId} active={link.status === 'active'} />}
+            {link.purpose === 'training' && <MyScoreCard token={link.token} studentId={studentId} />}
           </>
         }
       >
@@ -290,6 +291,7 @@ export default function Attend() {
             {leaving && <ClockOutCard link={link} studentId={studentId} since={result.time} code={usedCode} />}
             <PresencePrompt token={link.token} studentId={studentId} />
             {link.purpose === 'training' && <AssessmentPrompt token={link.token} studentId={studentId} active={link.status === 'active'} />}
+            {link.purpose === 'training' && <MyScoreCard token={link.token} studentId={studentId} />}
           </>
         }
       >

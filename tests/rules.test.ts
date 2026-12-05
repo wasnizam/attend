@@ -1125,4 +1125,28 @@ describe('pre-test and post-test (training)', () => {
     await assertFails(getDoc(doc(as('lecA2'), 'assessmentAnswers/course_pre_ST001')))
     await assertSucceeds(getDocs(query(collection(as('lecA'), 'assessmentAnswers'), where('organisationId', '==', 'orgA'), where('classId', '==', 'course'), where('ownerId', '==', 'lecA'))))
   })
+
+  it('the trainer puts a participant’s scores under their receipt; only that phone can find them', async () => {
+    const receipt = 'ABCDEFGHJKMNPQRSTUVWXYZ2'
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'assessmentAnswers/course_post_ST001'), { ...answer('ST001', { stage: 'post', receipt }), timestamp: Timestamp.now() }),
+    )
+    const mine = { classId: 'course', studentKey: 'ST001', organisationId: 'orgA', ownerId: 'lecA', pre: 40, post: 80, passMark: 50, passed: true }
+    await assertSucceeds(setDoc(doc(as('lecA'), `assessmentScores/${receipt}`), mine))
+    await assertSucceeds(setDoc(doc(as('adminA'), `assessmentScores/${receipt}`), { ...mine, pre: null }))
+    await assertSucceeds(getDoc(doc(anon(), `assessmentScores/${receipt}`)))
+    // Not listable, not by another trainer, not under any other id, nothing extra.
+    await assertFails(getDocs(collection(anon(), 'assessmentScores')))
+    await assertFails(setDoc(doc(as('lecA2'), `assessmentScores/${receipt}`), mine))
+    await assertFails(setDoc(doc(as('lecA'), 'assessmentScores/GUESSEDGUESSEDGUESSED234'), mine))
+    await assertFails(setDoc(doc(as('lecA'), `assessmentScores/${receipt}`), { ...mine, studentKey: 'ST002' }))
+    await assertFails(setDoc(doc(as('lecA'), `assessmentScores/${receipt}`), { ...mine, note: 'x' }))
+    await assertFails(setDoc(doc(anon(), `assessmentScores/${receipt}`), mine))
+  })
+
+  it('a post-test may carry a receipt, but only a well-formed one', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'assessmentPapers/ABC234'), paper({ stage: 'post' })))
+    await assertFails(setDoc(doc(anon(), 'assessmentAnswers/course_post_ST001'), answer('ST001', { stage: 'post', receipt: 'short' })))
+    await assertSucceeds(setDoc(doc(anon(), 'assessmentAnswers/course_post_ST001'), answer('ST001', { stage: 'post', receipt: 'ABCDEFGHJKMNPQRSTUVWXYZ2' })))
+  })
 })
