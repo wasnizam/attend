@@ -2148,4 +2148,8 @@ export const ms: Record<string, string> = {
   "Sign in with Apple": "Daftar masuk dengan Apple",
   "Google sign-in was cancelled.": "Daftar masuk Google dibatalkan.",
   "Apple sign-in was cancelled.": "Daftar masuk Apple dibatalkan.",
+  "Trainer": "Jurulatih",
+  "Classes and semesters": "Kelas dan semester",
+  "Staff clock-in": "Kehadiran staf",
+  "Choose carefully: this sets up your screens and reports.": "Pilih dengan teliti: ini menentukan skrin dan laporan anda.",
 }

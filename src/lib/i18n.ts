@@ -73,5 +73,10 @@ export function t(text: string, vars?: Record<string, string | number>, keepShif
   return vars ? out.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? '')) : out
 }
 
+/** Translate without switching to the organisation's vocabulary: for words that name the three uses themselves. */
+export function tPlain(text: string): string {
+  return (lang === 'cs' && czechHere() ? cs[text] : undefined) ?? ((lang === 'ms' && ms[text]) || text)
+}
+
 /** Locale for dates and times. */
 export const locale = () => (lang === 'ms' ? 'ms-MY' : lang === 'cs' && czechHere() ? 'cs-CZ' : 'en-GB')

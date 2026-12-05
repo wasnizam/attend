@@ -41,6 +41,8 @@ export const CAN = {
   suspend: ['owner', 'admin'],
   support: ['owner', 'admin', 'finance', 'support'],
   users: ['owner', 'admin'],
+  /** Change what a customer uses Dobry for (lecturers, trainers, workplace). */
+  purpose: ['owner', 'admin'],
   team: ['owner'],
   settings: ['owner', 'admin'],
   announce: ['owner', 'admin'],
@@ -162,7 +164,7 @@ export const monthly = (p: Price, d?: Discount | null) => {
   return p.cycle === 'month' ? amount : p.cycle === 'semester' ? amount / 6 : amount / 12
 }
 
-export type CustomerPatch = Partial<Pick<Organisation, 'plan' | 'seats' | 'tags' | 'accountManager' | 'price' | 'discount'>> & {
+export type CustomerPatch = Partial<Pick<Organisation, 'plan' | 'seats' | 'tags' | 'accountManager' | 'price' | 'discount' | 'purpose'>> & {
   trialStarted?: Timestamp | null
   paidUntil?: Timestamp | null
   suspended?: boolean

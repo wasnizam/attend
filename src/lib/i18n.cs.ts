@@ -370,4 +370,10 @@ export const cs: Record<string, string> = {
   "Install": "Nainstalovat",
   "Show me how": "Ukažte mi jak",
   "Not now": "Teď ne",
+  "Lecturer": "Vyučující",
+  "Trainer": "Lektor",
+  "Classes and semesters": "Výuka a semestry",
+  "Staff clock-in": "Docházka zaměstnanců",
+  "What will you use Dobry for?": "K čemu budete Dobry používat?",
+  "Choose carefully: this sets up your screens and reports.": "Vybírejte pečlivě: podle toho se nastaví obrazovky a přehledy.",
 }

@@ -880,6 +880,15 @@ describe("Dobry's back-office team and roles", () => {
     await assertFails(updateDoc(doc(staff('finance1'), 'organisations/orgA'), { price: { amount: 9, currency: 'EUR', cycle: 'month' } }))
   })
 
+  it('lets owners and admins fix what a customer uses Dobry for; nobody else, and only to a real use', async () => {
+    await assertSucceeds(updateDoc(doc(staff('admin1'), 'organisations/orgA'), { purpose: 'training' }))
+    await assertSucceeds(updateDoc(doc(staff('boss'), 'organisations/orgA'), { purpose: 'workplace' }))
+    await assertFails(updateDoc(doc(staff('finance1'), 'organisations/orgA'), { purpose: 'education' }))
+    await assertFails(updateDoc(doc(staff('support1'), 'organisations/orgA'), { purpose: 'education' }))
+    await assertFails(updateDoc(doc(staff('viewer1'), 'organisations/orgA'), { purpose: 'education' }))
+    await assertFails(updateDoc(doc(staff('admin1'), 'organisations/orgA'), { purpose: 'bank' }))
+  })
+
   it('numbers invoices in order, never deletes them, and only voids or pays an unpaid one', async () => {
     await assertSucceeds(updateDoc(doc(staff('finance1'), 'platformConfig/counters'), { invoice: 8 }))
     await assertFails(updateDoc(doc(staff('finance1'), 'platformConfig/counters'), { invoice: 20 }))

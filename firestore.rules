@@ -88,7 +88,10 @@ service cloud.firestore {
       // Attend's team manages what a customer has. Money matters need finance; suspending needs an
       // admin; tags, account manager and trial days can be handled by support too.
       allow update: if staffCan(['owner', 'admin', 'finance', 'support'])
-        && onlyChanges(['plan', 'trialStarted', 'paidUntil', 'seats', 'price', 'discount', 'suspended', 'ownerNote', 'tags', 'accountManager'])
+        && onlyChanges(['plan', 'trialStarted', 'paidUntil', 'seats', 'price', 'discount', 'suspended', 'ownerNote', 'tags', 'accountManager', 'purpose'])
+        // What the customer uses Dobry for (fixing a wrong choice at sign-up): owners and admins only.
+        && (!changes(['purpose']) || (staffCan(['owner', 'admin'])
+             && request.resource.data.purpose in ['education', 'training', 'events', 'workplace']))
         && (!changes(['plan', 'paidUntil', 'seats', 'price', 'discount']) || staffCan(['owner', 'admin', 'finance']))
         && (!('discount' in request.resource.data) || request.resource.data.discount == null || (
              request.resource.data.discount.kind in ['percent', 'amount']

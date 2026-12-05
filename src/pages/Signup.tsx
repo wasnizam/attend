@@ -5,9 +5,16 @@ import { AuthShell } from '../components/AuthShell'
 import { Button, ErrorNote, Field, PageLoader, friendlyError } from '../components/ui'
 import { createAccount, createOrganisationProfile, joinOrganisationProfile, lookupInvite, signOut } from '../data/account'
 import { useAuth } from '../hooks/useAuth'
-import { t } from '../lib/i18n'
-import { editionById, rememberEdition, rememberedEdition } from '../lib/editions'
+import { t, tPlain } from '../lib/i18n'
+import { EDITIONS, type EditionId, editionById, rememberEdition, rememberedEdition } from '../lib/editions'
 import { setPurpose } from '../lib/purpose'
+
+/** The three cards at the top of the form. */
+const PICK: Record<EditionId, { icon: string; title: string; text: string }> = {
+  lecturers: { icon: '🎓', title: 'Lecturer', text: 'Classes and semesters' },
+  trainers: { icon: '🧑‍🏫', title: 'Trainer', text: 'Courses and workshops' },
+  workplace: { icon: '🏢', title: 'Workplace', text: 'Staff clock-in' },
+}
 
 export function Signup() {
   const { loading, user, profile } = useAuth()
@@ -17,9 +24,10 @@ export function Signup() {
   const [inviteOrg, setInviteOrg] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [organisation, setOrganisation] = useState('')
-  // The landing page they came from decides what they are signing up for. There is no picker,
-  // and it cannot be changed afterwards.
-  const edition = editionById(params.get('for')) ?? rememberedEdition()
+  // The landing page they came from picks what they are signing up for, but the choice is shown
+  // as three cards and can be changed here: it cannot be changed after the account is made.
+  const [editionId, setEditionId] = useState<EditionId>(() => (editionById(params.get('for')) ?? rememberedEdition()).id)
+  const edition = editionById(editionId) ?? rememberedEdition()
   useEffect(() => rememberEdition(edition.id), [edition])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -101,10 +109,29 @@ export function Signup() {
           </div>
         )}
         {!joining && (
-          <p className="mt-3 rounded-lg bg-canvas px-3 py-2 text-sm">
-            <span className="font-semibold">Dobry · {t(edition.label)}</span>{' '}
-            <Link to="/" className="font-medium text-accent">{t('Not you? See the others')}</Link>
-          </p>
+          <fieldset className="mt-5">
+            <legend className="text-sm font-semibold">{t('What will you use Dobry for?')}</legend>
+            <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup">
+              {EDITIONS.map((e) => {
+                const on = e.id === edition.id
+                return (
+                  <button
+                    key={e.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setEditionId(e.id)}
+                    className={`rounded-xl border-2 px-2 py-3 text-center transition-colors ${on ? 'border-accent bg-accent/10' : 'border-line hover:border-accent/50'}`}
+                  >
+                    <span className="block text-2xl" aria-hidden>{PICK[e.id].icon}</span>
+                    <span className={`mt-1 block text-sm font-semibold ${on ? 'text-accent' : ''}`}>{tPlain(PICK[e.id].title)}</span>
+                    <span className="mt-0.5 block text-[11px] leading-tight text-muted">{tPlain(PICK[e.id].text)}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-2 text-xs text-muted">{t('Choose carefully: this sets up your screens and reports.')}</p>
+          </fieldset>
         )}
         {!finishing && (
           <div className="mt-6">

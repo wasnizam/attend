@@ -5,7 +5,8 @@ import { type Coupon, type Price, Timestamp, addNote, addTask, afterDiscount, ap
 import { useLive } from '../hooks/useLive'
 import { CYCLE_LABEL, useCatalog } from '../lib/pricing'
 import { addDays, formatDate, isoDate } from '../lib/format'
-import { t } from '../lib/i18n'
+import { t, tPlain } from '../lib/i18n'
+import type { Purpose } from '../lib/purpose'
 import { downloadInvoicePdf } from '../lib/invoicePdf'
 import { PLAN_LABEL, TRIAL_DAYS } from '../lib/plan'
 import { DAY, dateOf, editionName, money, statusLabel, useOwner } from './context'
@@ -17,6 +18,9 @@ import { type CustomerEmail, customerEmails } from '../data/billing'
 import { HealthBadge, Kpi, Section, StatusBadge, Tabs, planUntil, td, th, useAction } from './ui'
 
 type Tab = 'overview' | 'view' | 'subscription' | 'billing' | 'users' | 'activity' | 'notes' | 'audit'
+
+/** What a customer uses Dobry for, as the team calls it. */
+const USE_TYPE: Record<Purpose, string> = { education: 'Lecturer', training: 'Trainer', workplace: 'Workplace', events: 'Events' }
 
 export default function CustomerDetail() {
   const { id } = useParams()
@@ -136,6 +140,24 @@ function Overview({ c }: { c: C }) {
         </Section>
         <Section title={t('Account management')}>
           <label className="block text-xs font-medium text-muted">
+            {t('Uses Dobry as')}
+            <select
+              disabled={!can(me.role, 'purpose') || busy === 'purpose'}
+              value={org.purpose ?? 'education'}
+              onChange={(e) => {
+                const next = e.target.value as Purpose
+                const label = (id: Purpose) => tPlain(USE_TYPE[id] ?? id)
+                if (!window.confirm(t('Change {name} from {from} to {to}? Their screens, words and reports change for everyone in the account. Check their plan afterwards.', { name: org.name, from: label(org.purpose ?? 'education'), to: label(next) }))) return
+                run('purpose', () => updateCustomer(org, { purpose: next }, me, 'use type', `Uses Dobry as: ${USE_TYPE[next]}`), t('Use type changed.'))
+              }}
+              className={`${inputClass} mt-1`}
+            >
+              {(['education', 'training', 'workplace'] as Purpose[]).map((id) => <option key={id} value={id}>{tPlain(USE_TYPE[id])}</option>)}
+              {org.purpose === 'events' && <option value="events">{t(USE_TYPE.events)}</option>}
+            </select>
+            {!can(me.role, 'purpose') && <span className="mt-1 block text-[11px]">{t('Only an owner or admin can change this.')}</span>}
+          </label>
+          <label className="mt-3 block text-xs font-medium text-muted">
             {t('Account manager')}
             <select
               disabled={!support || busy === 'am'}
