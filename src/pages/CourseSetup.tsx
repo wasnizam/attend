@@ -4,6 +4,7 @@ import { AssessmentPanel, useAssessment } from '../components/Assessment'
 import { cleanEvalUrl } from '../components/Evaluation'
 import { ListCheckCard } from '../components/ListCheckCard'
 import { ListUploader } from '../components/ListUploader'
+import { SETUP_STEPS, type SetupStep, SetupSteps } from '../components/SetupSteps'
 import { SurveyPanel, useSurvey } from '../components/Survey'
 import { Button, Card, EmptyState, ErrorNote, PageLoader, friendlyError, inputClass } from '../components/ui'
 import { saveSetup, setCourseEvalUrl, setMinPct } from '../data/classes'
@@ -18,15 +19,8 @@ import type { WeeklyClass } from '../lib/types'
  * course can have (the participant list, the minimum attendance, the tests, the evaluation) is
  * decided here, rather than found later in the report or the live session.
  */
-const STEPS = ['list', 'attendance', 'tests', 'evaluation', 'review'] as const
-type Step = (typeof STEPS)[number]
-const STEP_LABEL: Record<Step, string> = {
-  list: 'Participants',
-  attendance: 'Attendance rule',
-  tests: 'Pre-test and post-test',
-  evaluation: 'Course evaluation',
-  review: 'Check and finish',
-}
+const STEPS = SETUP_STEPS
+type Step = SetupStep
 
 export function CourseSetup() {
   const { classId } = useParams()
@@ -88,26 +82,7 @@ function Wizard({ cls }: { cls: WeeklyClass }) {
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{cls.name}</h1>
       </div>
 
-      {/* Where the trainer is. Course details were the first step, on the form just filled in. */}
-      <ol className="flex flex-wrap gap-x-1 gap-y-2 text-xs">
-        <li>
-          <Link to={`/app/timetable/${cls.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1.5 font-medium text-muted hover:text-ink">
-            <span className="text-good">✓</span> {t('Course details')}
-          </Link>
-        </li>
-        {STEPS.map((s, i) => (
-          <li key={s}>
-            <button
-              type="button"
-              onClick={() => go(s)}
-              aria-current={s === step ? 'step' : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium ${s === step ? 'bg-accent text-white' : 'bg-canvas text-muted hover:text-ink'}`}
-            >
-              <span className="tabular">{i + 2}</span> {t(STEP_LABEL[s])}
-            </button>
-          </li>
-        ))}
-      </ol>
+      <SetupSteps current={step} classId={cls.id} onPick={go} />
 
       <ErrorNote>{error}</ErrorNote>
 

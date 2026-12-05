@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Card, EmptyState, ErrorNote, Field, PageLoader, friendlyError, inputClass } from '../components/ui'
 import { type Fence, LocationPicker } from '../components/LocationPicker'
 import { UpgradeNote } from '../components/Paid'
+import { SetupSteps } from '../components/SetupSteps'
 import { subscribeOrgUsers } from '../data/account'
 import { createClass, deleteClass, handOver, saveSetup, setClassGeofence, updateClass } from '../data/classes'
 import { useLive } from '../hooks/useLive'
@@ -55,7 +56,9 @@ function SessionForm({ editing }: { editing?: WeeklyClass }) {
   // Organisations without repeating classes (events) only ever create one-off sessions.
   const canRepeat = has('recurring')
   // A workplace nearly always wants its regular hours, not a single date.
-  const [weekly, setWeekly] = useState(canRepeat && (Boolean(editing) || params.has('weekly') || has('clock')))
+  // Trainers mostly run courses, so a new one starts as a course, the first step of its setup.
+  const [weekly, setWeekly] = useState(canRepeat && (Boolean(editing) || params.has('weekly') || has('clock') || has('listCheck')))
+  const setupFirst = !editing && weekly && has('listCheck')
   // An office without shifts starts from the usual week: Monday to Friday, nine to five.
   const office = has('clock') && !has('shifts')
   const [name, setName] = useState(editing?.name ?? (office ? t('Office hours') : ''))
@@ -212,6 +215,11 @@ function SessionForm({ editing }: { editing?: WeeklyClass }) {
       <h1 className="mt-2 text-3xl font-semibold tracking-tight">
         {editing ? t('Edit class') : weekly ? t('New semester class') : t('New session')}
       </h1>
+      {setupFirst && (
+        <div className="mt-4">
+          <SetupSteps current="details" />
+        </div>
+      )}
       <Card className="mt-6 p-6">
         <form onSubmit={submit} className="space-y-4">
           {!editing && canRepeat && (
@@ -530,7 +538,7 @@ function SessionForm({ editing }: { editing?: WeeklyClass }) {
 
           <ErrorNote>{error}</ErrorNote>
           <Button type="submit" size="lg" block busy={busy}>
-            {editing ? t('Save changes') : weekly ? t('Add to timetable') : t('Create session')}
+            {editing ? t('Save changes') : setupFirst ? `${t('Next: participants')} ›` : weekly ? t('Add to timetable') : t('Create session')}
           </Button>
           {editing && (
             <Button variant="ghost" block disabled={busy} className="!text-bad hover:!bg-bad-soft" onClick={remove}>

@@ -2351,4 +2351,5 @@ export const ms: Record<string, string> = {
   "Course setup": "Setup kursus",
   "This course is not fully set up yet (participants, tests, evaluation).": "Kursus ini belum siap disediakan (peserta, ujian, penilaian).",
   "Next": "Seterusnya",
+  "Next: participants": "Seterusnya: peserta",
 }
