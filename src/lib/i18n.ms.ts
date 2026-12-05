@@ -2297,4 +2297,5 @@ export const ms: Record<string, string> = {
   "What did you find most useful?": "Apakah yang paling berguna bagi anda?",
   "What could be improved?": "Apakah yang boleh diperbaiki?",
   "Evaluation form": "Borang penilaian",
+  "Tip: use a short ID that participants type to check in, such as a staff or participant number. Put IC or passport numbers in their own column: they are kept private and show only the last 4 digits on screen. The full number appears only in your own exports.": "Tip: guna ID ringkas yang peserta taip untuk daftar masuk, seperti nombor pekerja atau nombor peserta. Letak nombor IC atau pasport dalam lajur sendiri: ia disimpan secara peribadi dan hanya 4 digit terakhir dipaparkan di skrin. Nombor penuh hanya keluar dalam fail eksport anda sendiri.",
 }

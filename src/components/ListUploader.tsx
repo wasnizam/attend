@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { addToRoster } from '../data/roster'
 import { saveDetails } from '../data/participantDetails'
-import { DETAIL_FIELDS, DETAIL_LABEL, type DetailCols, NO_DETAIL_COLS, detailsFromRows, detectDetails, maskId } from '../lib/participantDetails'
+import { DETAIL_FIELDS, DETAIL_LABEL, type DetailCols, NO_DETAIL_COLS, detailsFromRows, detectDetails, maskId, shownId } from '../lib/participantDetails'
 import { t } from '../lib/i18n'
 import { type ImportGrid, type RosterEntry, parseFile, parseText, toRoster, detectDepartment } from '../lib/rosterImport'
 import { has } from '../lib/purpose'
@@ -138,7 +138,7 @@ export function ListUploader({ cls, current, after }: Props) {
                 <tbody className="divide-y divide-line">
                   {found.map((s) => (
                     <tr key={s.studentKey}>
-                      <td className="tabular w-36 px-4 py-2 font-medium break-all">{s.studentId}</td>
+                      <td className="tabular w-36 px-4 py-2 font-medium break-all">{shownId(s.studentId)}</td>
                       <td className="px-4 py-2 break-words">{s.studentName}</td>
                       {s.department && <td className="px-4 py-2 text-muted">{s.department}</td>}
                       {details.size > 0 && (
@@ -166,6 +166,11 @@ export function ListUploader({ cls, current, after }: Props) {
             <p className="mt-1 text-sm text-muted">
               {t('Excel (.xlsx), CSV or PDF, with a student ID and a name on each row. You will check it before anything is saved.')}
             </p>
+            {has('details') && (
+              <p className="mt-2 rounded-lg bg-canvas px-3 py-2 text-sm text-muted">
+                {t('Tip: use a short ID that participants type to check in, such as a staff or participant number. Put IC or passport numbers in their own column: they are kept private and show only the last 4 digits on screen. The full number appears only in your own exports.')}
+              </p>
+            )}
           </div>
           <input
             ref={fileInput}

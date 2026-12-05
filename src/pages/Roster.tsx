@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ListUploader } from '../components/ListUploader'
@@ -127,7 +128,7 @@ function RosterEditor({ cls }: { cls: WeeklyClass }) {
               {current.map((s) => (
                 <li key={s.studentKey} className="py-1 pr-2 pl-4">
                   <div className="flex items-center gap-3">
-                  <span className="tabular w-28 shrink-0 font-medium break-all">{s.studentId}</span>
+                  <span className="tabular w-28 shrink-0 font-medium break-all">{shownId(s.studentId)}</span>
                   <span className="min-w-0 flex-1 break-words">
                     {s.studentName}
                     {s.department && <span className="block text-xs text-muted">{s.department}</span>}

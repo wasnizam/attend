@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { type FormEvent, useRef, useState } from 'react'
 import { type Evidence, LEAVE_LABEL, LEAVE_TYPES, type LeaveType } from '../data/evidence'
 import { type PreparedFile, openEvidence, prepareEvidence } from '../lib/evidenceFile'
@@ -64,7 +65,7 @@ export function EvidenceDialog({ student, status, current, onCancel, onSave }: P
         <div>
           <h2 className="text-lg font-semibold tracking-tight">{mc ? t('MC details') : t('Reason for absence')}</h2>
           <p className="text-sm text-muted">
-            {student.studentName} · <span className="tabular">{student.studentId}</span>
+            {student.studentName} · <span className="tabular">{shownId(student.studentId)}</span>
           </p>
         </div>
 

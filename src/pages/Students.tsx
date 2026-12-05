@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STATUS_LABEL } from '../components/AttendanceList'
@@ -60,7 +61,7 @@ function People({ people, empty }: { people: Person[]; empty: string }) {
     <ul className="divide-y divide-line rounded-lg text-sm shadow-card">
       {people.map((p) => (
         <li key={p.key} className="flex items-center gap-3 px-4 py-2.5">
-          <span className="tabular w-28 shrink-0 font-medium whitespace-nowrap">{p.studentId}</span>
+          <span className="tabular w-28 shrink-0 font-medium whitespace-nowrap">{shownId(p.studentId)}</span>
           <span className="min-w-0 flex-1 break-words">{p.studentName}</span>
           {p.note && <span className="shrink-0 text-xs text-muted">{p.note}</span>}
         </li>

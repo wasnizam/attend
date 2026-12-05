@@ -1,3 +1,4 @@
+import { has } from './purpose'
 import { studentKey } from './format'
 
 /**
@@ -105,3 +106,12 @@ export function maskId(id: string): string {
   // A very short number would show almost all of itself: hide it all.
   return id.replace(/[^A-Za-z0-9]/g, '').length <= 4 ? id.replace(/[A-Za-z0-9]/g, '•') : chars.join('')
 }
+
+/**
+ * Training: a participant ID that looks like a personal ID number (an IC, passport or phone
+ * number: eight digits or more) shows only its last four characters on screen. Short IDs such
+ * as staff numbers show in full. Exports and certificates keep the whole ID: they are the
+ * trainer's own files.
+ */
+export const looksPersonal = (id: string) => (id.match(/\d/g)?.length ?? 0) >= 8
+export const shownId = (id: string) => (has('details') && looksPersonal(id) ? maskId(id) : id)

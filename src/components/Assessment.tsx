@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { closePaper, openPaper, publishScores, saveAssessment, submitAnswers, subscribeAnswers, subscribeAssessment, subscribeMyScore, subscribePaper } from '../data/assessment'
@@ -241,7 +242,7 @@ export function AssessmentPanel({ cls, people }: { cls: WeeklyClass; people: { k
           <tbody className="tabular divide-y divide-line">
             {rows.map((r) => (
               <tr key={r.key}>
-                <td className="py-2 pr-2 pl-4 font-medium">{r.studentId}</td>
+                <td className="py-2 pr-2 pl-4 font-medium">{shownId(r.studentId)}</td>
                 <td className="px-2 py-2">{r.studentName}</td>
                 <td className="px-2 py-2 text-right">{formatPercent(r.pre)}</td>
                 <td className="px-2 py-2 text-right">{formatPercent(r.post)}</td>

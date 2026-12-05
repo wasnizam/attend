@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { Fragment, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AssessmentPanel } from '../components/Assessment'
@@ -491,7 +492,7 @@ function StudentsTable({ cls, report, open, setOpen }: { cls: WeeklyClass; repor
           {rows.map((r) => (
             <Fragment key={r.key}>
               <tr onClick={() => setOpen(open === r.key ? null : r.key)} className="cursor-pointer hover:bg-slate-50" aria-expanded={open === r.key}>
-                <td className="py-2.5 pr-2 pl-5 font-medium whitespace-nowrap">{r.studentId}</td>
+                <td className="py-2.5 pr-2 pl-5 font-medium whitespace-nowrap">{shownId(r.studentId)}</td>
                 <td className={`px-2 py-2.5 break-words ${r.to ? 'text-muted' : ''}`}>
                   {r.studentName}
                   {r.from && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-600">{t('Joined {date}', { date: formatDate(r.from).replace(/ \d{4}$/, '') })}</span>}
@@ -578,7 +579,7 @@ function Monthly({ report }: { report: ClassReport }) {
             {rows.map((r) => (
               <tr key={r.key}>
                 <td className="sticky left-0 z-10 border-t border-line bg-white py-2 pr-3 pl-5 whitespace-nowrap">
-                  <span className="font-medium">{r.studentId}</span>
+                  <span className="font-medium">{shownId(r.studentId)}</span>
                   <span className="ml-2 text-muted">{r.studentName}</span>
                 </td>
                 {months.map((m) => {
@@ -642,7 +643,7 @@ function Sheet({ report }: { report: ClassReport }) {
             {rows.map((r) => (
               <tr key={r.key}>
                 <td className="sticky left-0 z-10 border-t border-line bg-white py-2 pr-3 pl-5 whitespace-nowrap">
-                  <span className="font-medium">{r.studentId}</span>
+                  <span className="font-medium">{shownId(r.studentId)}</span>
                   <span className="ml-2 text-muted">{r.studentName}</span>
                 </td>
                 {held.map((s) => {

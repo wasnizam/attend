@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getOrganisation } from '../data/account'
 import { saveClassTools } from '../data/classes'
@@ -333,7 +334,7 @@ export function LettersPanel({ cls, report, saved }: { cls: WeeklyClass; report:
                     <label className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ring-1 ring-line">
                       <input type="checkbox" checked={chosen.some((c) => c.key === r.key)} onChange={() => toggle(r)} className="size-4 accent-accent" />
                       <span className="min-w-0 flex-1 truncate">
-                        <span className="font-medium">{r.studentId}</span> {r.studentName}
+                        <span className="font-medium">{shownId(r.studentId)}</span> {r.studentName}
                       </span>
                       <span className="tabular text-xs text-muted">{t('{n} absent', { n: r.absent })}</span>
                     </label>

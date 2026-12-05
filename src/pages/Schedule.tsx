@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Card, EmptyState, ErrorNote, PageLoader, friendlyError, inputClass } from '../components/ui'
@@ -212,7 +213,7 @@ function Planner({ list, shifts }: { list: WeeklyClass; shifts: WeeklyClass[] })
                   <tr key={p.studentKey}>
                     <td className="sticky left-0 z-10 border-t border-line bg-white py-1.5 pr-2 pl-4">
                       <span className="block max-w-40 truncate font-medium">{p.studentName}</span>
-                      <span className="tabular block text-xs text-muted">{p.studentId}</span>
+                      <span className="tabular block text-xs text-muted">{shownId(p.studentId)}</span>
                     </td>
                     {dates.map((date, i) => {
                       const value = cells[p.studentKey]?.[date] ?? ''

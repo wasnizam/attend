@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import type { ClockOuts } from '../data/attendance'
 import { formatClock24, formatDuration } from '../lib/format'
 import { t } from '../lib/i18n'
@@ -44,7 +45,7 @@ export function AttendanceList({ records, live = false, onRemove, onStatus, miss
             const status = r.status ?? 'present'
             return (
               <tr key={r.id} className={live ? 'animate-rowin' : undefined}>
-                <td className="tabular py-3 pr-2 pl-4 align-top font-medium whitespace-nowrap">{r.studentId}</td>
+                <td className="tabular py-3 pr-2 pl-4 align-top font-medium whitespace-nowrap">{shownId(r.studentId)}</td>
                 <td className="px-2 py-3 align-top break-words">
                   {r.studentName}
                   <span className="tabular block text-xs text-muted sm:hidden">{formatClock24(r.timestamp)}</span>

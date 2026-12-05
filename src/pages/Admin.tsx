@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ExportButtons } from '../components/ExportButtons'
@@ -297,7 +298,7 @@ function AdminPage() {
                 <tbody className="divide-y divide-line">
                   {view.recordRows.slice(0, 500).map((r) => (
                     <tr key={r.id}>
-                      <td className="tabular px-5 py-3 font-medium">{r.studentId}</td>
+                      <td className="tabular px-5 py-3 font-medium">{shownId(r.studentId)}</td>
                       <td className="px-5 py-3">{r.studentName}</td>
                       <td className="px-5 py-3">
                         <Link to={`/app/session/${r.sessionId}`} className="hover:underline">{r.sessionName}</Link>

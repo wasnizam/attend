@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import type { Absentee } from '../lib/csv'
 import { t } from '../lib/i18n'
 import { has } from '../lib/purpose'
@@ -33,7 +34,7 @@ export function AbsentList({ absent, open = false, onMark, onMarkAll, busy }: Pr
       <ul className="divide-y divide-line border-t border-line text-sm">
         {absent.map((a) => (
           <li key={a.studentId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-            <span className="tabular shrink-0 font-medium whitespace-nowrap">{a.studentId}</span>
+            <span className="tabular shrink-0 font-medium whitespace-nowrap">{shownId(a.studentId)}</span>
             <span className="min-w-0 flex-1 break-words text-muted">{a.studentName}</span>
             {onMark && (
               <span className="flex shrink-0 gap-1.5">

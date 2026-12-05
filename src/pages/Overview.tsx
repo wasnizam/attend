@@ -1,3 +1,4 @@
+import { shownId } from '../lib/participantDetails'
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AttendanceTrend, LevelTag } from '../components/charts'
@@ -185,7 +186,7 @@ function ClassOverview() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{row.studentName}</span>
                     <span className="block truncate text-sm text-muted">
-                      {row.studentId} · {cls.name}
+                      {shownId(row.studentId)} · {cls.name}
                     </span>
                   </span>
                   <span className="tabular text-sm text-muted">

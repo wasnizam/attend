@@ -134,3 +134,13 @@ describe('participant details (training)', () => {
     expect(sheet).toContain('Female')
   })
 })
+
+describe('IC-like participant IDs on screen', () => {
+  it('counts eight digits or more as a personal ID number', async () => {
+    const { looksPersonal } = await import('../src/lib/participantDetails')
+    expect(looksPersonal('900101-14-5678')).toBe(true)
+    expect(looksPersonal('A12345678')).toBe(true)
+    expect(looksPersonal('P001')).toBe(false)
+    expect(looksPersonal('A21CS0042')).toBe(false)
+  })
+})
