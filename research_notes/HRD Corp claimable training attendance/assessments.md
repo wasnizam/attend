@@ -13,3 +13,9 @@ A generic pre/post test (trainer's own multiple-choice questions, passing mark, 
 
 ### Gaps
 - Whether employers or HRD Corp auditors ask to see pre/post results is unconfirmed.
+
+### The OA form itself (BM version 2.0, from the user, 2026-12-05)
+- Sections A (course quality), B (provider/organiser) and C (trainer): 5 statements each, rated 1 (Sangat Tidak Setuju) to 5 (Sangat Setuju).
+- Section D "Kaedah Penilaian (Optional)": the participant writes their **Pre-Test Score** and **Post-Test Score**. This is where Dobry's pre/post test results go.
+- Header: participant, course, duration in days, trainer, provider. Ends with a signature, and optional email/phone for HRD Corp offers.
+- "This OA form is the property of Pembangunan Sumber Manusia Berhad. No part of this OA form may be altered without the written permission…" So Dobry must not copy or rebuild the OA form. It stays in HRD Corp's HRD-TEE portal.
