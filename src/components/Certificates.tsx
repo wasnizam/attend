@@ -31,19 +31,21 @@ function remembered(): string {
  * server works out each person's figures from the records and gives each certificate a code, and
  * everyone gets a PDF and a link anyone can open to check it is real.
  */
-export function CertificatesPanel({ source, people, course: defaultCourse, letterhead, oneSession = false }: {
+export function CertificatesPanel({ source, people, course: defaultCourse, letterhead, oneSession = false, minimum }: {
   source: CertificateSource
   people: CertificatePerson[]
   course: string
   letterhead?: string
   /** A single session: everyone who attended earns one, so there is no minimum to set. */
   oneSession?: boolean
+  /** Training: start at the course's minimum attendance. */
+  minimum?: number
 }) {
   const profile = useProfile()
   const [course, setCourse] = useState(defaultCourse)
   const [issuer, setIssuer] = useState(() => letterhead || remembered())
   const [signedBy, setSignedBy] = useState(profile.name.trim())
-  const [min, setMin] = useState(oneSession ? 0 : 80)
+  const [min, setMin] = useState(oneSession ? 0 : (minimum ?? 80))
   const [issued, setIssued] = useState<Certificate[] | null>(null)
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [busy, setBusy] = useState<'' | 'issue' | 'pdf' | 'copy'>('')
@@ -161,7 +163,7 @@ export function CertificatesPanel({ source, people, course: defaultCourse, lette
           <label className="block text-sm font-medium">
             {t('Minimum attendance')}
             <select value={min} onChange={(e) => { setMin(Number(e.target.value)); setPicked(null) }} className={`${inputClass} mt-1 !h-10`}>
-              {MINIMUMS.map((n) => (
+              {[...new Set([...MINIMUMS, min])].sort((a, b) => a - b).map((n) => (
                 <option key={n} value={n}>{n}%</option>
               ))}
             </select>

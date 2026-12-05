@@ -7,7 +7,7 @@ import { lookupStudent } from '../data/roster'
 import { getSessionLink, subscribeSessionLink } from '../data/sessions'
 import { formatClock, formatDuration, formatRange } from '../lib/format'
 import { type Position, getPosition } from '../lib/geo'
-import { t } from '../lib/i18n'
+import { t, tPlain } from '../lib/i18n'
 import { buzzSuccess, inNativeApp } from '../lib/native'
 import { setPurpose } from '../lib/purpose'
 import type { SessionLink } from '../lib/types'
@@ -30,7 +30,7 @@ function Shell({ children, below }: { children: React.ReactNode; below?: React.R
         // Inside the phone app the person is already using Dobry; the invitation is for browsers.
         inNativeApp() ? undefined : (
           <span className="text-xs">
-            {t('Attendance by Dobry. Free for lecturers, trainers and small teams.')}{' '}
+            {tPlain('Attendance by Dobry. Free for lecturers, trainers and small teams.')}{' '}
             <a href="/?utm_source=checkin" target="_blank" rel="noreferrer">{t('Try Dobry')} →</a>
           </span>
         )
@@ -116,11 +116,32 @@ function PresencePrompt({ token, studentId }: { token: string; studentId: string
   )
 }
 
+/** The card's words: a workplace clocks out of work, a course participant checks out of class. */
+const LEAVING = {
+  workplace: {
+    outAt: 'Clocked out at {time}',
+    time: 'Time at work: {d}',
+    again: 'Still at work? Clock out again when you really leave.',
+    failed: 'We could not clock you out. The code may have changed: scan the QR again.',
+    scanAgain: 'When you leave, scan the QR again to clock out.',
+    button: 'Clock out',
+  },
+  training: {
+    outAt: 'Checked out at {time}',
+    time: 'Time attended: {d}',
+    again: 'Still in class? Check out again when you really leave.',
+    failed: 'We could not check you out. The code may have changed: scan the QR again.',
+    scanAgain: 'When you leave, scan the QR again to check out.',
+    button: 'Check out',
+  },
+}
+
 /**
- * Workplace: shown once someone is clocked in. Scanning again at the end of the day
- * brings them here, where one tap clocks them out.
+ * Workplace and training: shown once someone is in. Scanning again at the end of the day
+ * brings them here, where one tap records when they left.
  */
 function ClockOutCard({ link, studentId, since, justIn, code }: { link: SessionLink; studentId: string; since: Date | null; justIn?: boolean; code?: string }) {
+  const w = LEAVING[link.purpose === 'training' ? 'training' : 'workplace']
   const [out, setOut] = useState<Date | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -133,12 +154,12 @@ function ClockOutCard({ link, studentId, since, justIn, code }: { link: SessionL
   if (out) {
     return (
       <Card className="mt-4 p-5 text-center">
-        <p className="font-semibold text-good">✓ {t('Clocked out at {time}', { time: formatClock(out) })}</p>
-        {since && <p className="tabular mt-1 text-sm text-muted">{t('Time at work: {d}', { d: formatDuration((out.getTime() - since.getTime()) / 60_000) })}</p>}
+        <p className="font-semibold text-good">✓ {t(w.outAt, { time: formatClock(out) })}</p>
+        {since && <p className="tabular mt-1 text-sm text-muted">{t(w.time, { d: formatDuration((out.getTime() - since.getTime()) / 60_000) })}</p>}
         {/* Clocked out by mistake, or came back: after a fresh scan the time can be moved to now. */}
         {link.status === 'active' && !justIn && Date.now() - out.getTime() > 60_000 && (
           <div className="mt-4 space-y-2 border-t border-line pt-4">
-            <p className="text-sm text-muted">{t('Still at work? Clock out again when you really leave.')}</p>
+            <p className="text-sm text-muted">{t(w.again)}</p>
             <ErrorNote>{error}</ErrorNote>
             <Button
               variant="secondary"
@@ -150,7 +171,7 @@ function ClockOutCard({ link, studentId, since, justIn, code }: { link: SessionL
                 try {
                   setOut(await clockOut(link, studentId, code, true))
                 } catch {
-                  setError(t('We could not clock you out. The code may have changed: scan the QR again.'))
+                  setError(t(w.failed))
                 } finally {
                   setBusy(false)
                 }
@@ -165,7 +186,7 @@ function ClockOutCard({ link, studentId, since, justIn, code }: { link: SessionL
   }
   if (link.status !== 'active') return null
   // Straight after clocking in, a button would only invite a slip of the thumb.
-  if (justIn) return <p className="mt-4 text-center text-sm text-muted">{t('When you leave, scan the QR again to clock out.')}</p>
+  if (justIn) return <p className="mt-4 text-center text-sm text-muted">{t(w.scanAgain)}</p>
   return (
     <Card className="mt-4 p-5 text-center">
       <p className="font-semibold tracking-tight">{t('Leaving now?')}</p>
@@ -183,13 +204,13 @@ function ClockOutCard({ link, studentId, since, justIn, code }: { link: SessionL
             try {
               setOut(await clockOut(link, studentId, code))
             } catch {
-              setError(t('We could not clock you out. The code may have changed: scan the QR again.'))
+              setError(t(w.failed))
             } finally {
               setBusy(false)
             }
           }}
         >
-          {t('Clock out')}
+          {t(w.button)}
         </Button>
       </div>
     </Card>
@@ -234,13 +255,15 @@ export default function Attend() {
   }
 
   const workplace = link.purpose === 'workplace'
+  // Workplaces clock out, trainers' participants check out: both scan again on the way out.
+  const leaving = workplace || link.purpose === 'training'
 
   if (result?.kind === 'recorded') {
     return (
       <Shell
         below={
           <>
-            {workplace && <ClockOutCard link={link} studentId={studentId} since={result.time} justIn />}
+            {leaving && <ClockOutCard link={link} studentId={studentId} since={result.time} justIn />}
             <PresencePrompt token={link.token} studentId={studentId} />
           </>
         }
@@ -262,14 +285,14 @@ export default function Attend() {
       <Shell
         below={
           <>
-            {workplace && <ClockOutCard link={link} studentId={studentId} since={result.time} code={usedCode} />}
+            {leaving && <ClockOutCard link={link} studentId={studentId} since={result.time} code={usedCode} />}
             <PresencePrompt token={link.token} studentId={studentId} />
           </>
         }
       >
         <div className="text-center">
-          <h1 className="font-display text-2xl font-bold tracking-tight">{workplace ? t('You are clocked in') : t('Already Recorded')}</h1>
-          <p className="mt-2 text-muted">{workplace ? t('To leave, use the Clock out button below.') : t('Your attendance for this session has already been recorded.')}</p>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{workplace ? t('You are clocked in') : leaving ? t('You are checked in') : t('Already Recorded')}</h1>
+          <p className="mt-2 text-muted">{workplace ? t('To leave, use the Clock out button below.') : leaving ? t('To leave, use the Check out button below.') : t('Your attendance for this session has already been recorded.')}</p>
           <dl className="mt-6 space-y-2 rounded-lg bg-canvas p-4 text-left text-sm">
             <div className="flex justify-between gap-4">
               <dt className="text-muted">{t('Session')}</dt>

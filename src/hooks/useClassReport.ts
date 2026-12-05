@@ -17,6 +17,8 @@ export function useClassReport(cls: WeeklyClass): { report: ClassReport | null; 
   const [failed, setFailed] = useState(false)
   const [outs, setOuts] = useState<Map<string, ClockOuts> | null>(null)
   const clocking = has('clock')
+  // Workplace clock-outs (hours and lateness) or training check-outs (hours against the minimum).
+  const leaving = has('checkout')
 
   // Sessions that belong to this class: its weekly meetings, plus one-off sessions using its list.
   const held = useMemo(
@@ -34,7 +36,7 @@ export function useClassReport(cls: WeeklyClass): { report: ClassReport | null; 
     setFailed(false)
     Promise.all([
       Promise.all(held.map(async (s) => [s.id, await fetchSessionAttendance(s, profile)] as const)),
-      clocking ? Promise.all(held.map(async (s) => [s.id, await fetchClockOuts(s, profile)] as const)) : null,
+      leaving ? Promise.all(held.map(async (s) => [s.id, await fetchClockOuts(s, profile)] as const)) : null,
     ]).then(
       ([pairs, outPairs]) => {
         if (stale) return
@@ -47,11 +49,12 @@ export function useClassReport(cls: WeeklyClass): { report: ClassReport | null; 
       stale = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, profile.id, clocking])
+  }, [signature, profile.id, leaving])
 
   const report = useMemo(
-    () => (records && !roster.loading ? buildReport(cls, held, records, roster.data ?? [], outs ?? undefined) : null),
-    [cls, held, records, outs, roster.loading, roster.data],
+    () => (records && !roster.loading ? buildReport(cls, held, records, roster.data ?? [], clocking ? (outs ?? undefined) : undefined, has('minimum') ? { outs: outs ?? new Map() } : undefined)
+        : null),
+    [cls, held, records, outs, roster.loading, roster.data, clocking],
   )
   return { report, loading: !report && !failed, failed }
 }

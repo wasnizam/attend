@@ -8,7 +8,7 @@ import { nextMeeting } from '../lib/messages'
 import { LettersPanel, UniExportPanel } from '../components/ClassTools'
 import { Paid, UpgradeNote, allowedOrTell } from '../components/Paid'
 import { Button, Card, EmptyState, ErrorNote, PageLoader, Stat } from '../components/ui'
-import { setEnrolment, setLateAfter, setThresholds } from '../data/classes'
+import { setEnrolment, setLateAfter, setMinPct, setThresholds } from '../data/classes'
 import { useProfile } from '../hooks/useAuth'
 import { useClassReport } from '../hooks/useClassReport'
 import { useMyClasses } from '../hooks/useClasses'
@@ -17,7 +17,7 @@ import { courseLine, effectiveStatus, formatDate, formatDuration, formatPercent,
 import { locale, t } from '../lib/i18n'
 import { allows } from '../lib/plan'
 import { has } from '../lib/purpose'
-import { type ClassReport, DEFAULT_BAR, DEFAULT_WARN, STREAK_FLAG, type StudentRow, counts } from '../lib/report'
+import { type ClassReport, DEFAULT_BAR, DEFAULT_MIN, DEFAULT_WARN, STREAK_FLAG, type StudentRow, counts } from '../lib/report'
 import type { PdfSection } from '../lib/reportPdf'
 import type { AttendanceStatus, WeeklyClass } from '../lib/types'
 
@@ -82,6 +82,11 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
   const rule = has('barring')
   const warnPct = cls.warnPct ?? DEFAULT_WARN
   const barPct = cls.barPct ?? DEFAULT_BAR
+  // Training: the minimum share of the course hours, and who is under it so far.
+  const minimum = has('minimum')
+  const minPct = cls.minPct ?? DEFAULT_MIN
+  const under = rows.filter((r) => r.below)
+  const side = rule || minimum
   const due = (level: StudentRow['level']) => rows.filter((r) => r.level === level).length
   const file = `${slug(cls.name)}${cls.section ? `-sec-${slug(cls.section)}` : ''}`
 
@@ -129,7 +134,9 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
           { label: t('Average attendance'), value: pct(average) },
           ...(rule ? [{ label: t('Warning due'), value: String(warned.length), warn: warned.length > 0 }, { label: t('Barring due'), value: String(barred.length), warn: barred.length > 0 }] : []),
         ],
-        findings: rule && barred.length + warned.length + inARow.length > 0
+        findings: minimum && under.length > 0
+          ? { heading: t('Needs attention'), items: [`${t('Below {n}% of the hours', { n: minPct })}: ${names(under)}`] }
+          : rule && barred.length + warned.length + inARow.length > 0
           ? {
               heading: t('Needs attention'),
               items: [
@@ -144,16 +151,16 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
             heading: t('Students'),
             table: {
               left: rule ? 3 : 2,
-              head: [t('Student ID'), t('Name'), ...(rule ? [t('Status')] : []), t('Absent'), t('Late'), t('Excused'), t('MC'), '%', ...(rule ? [t('Can still miss')] : [])],
+              head: [t('Student ID'), t('Name'), ...(rule ? [t('Status')] : []), t('Absent'), t('Late'), t('Excused'), t('MC'), ...(minimum ? [t('Hours')] : []), '%', ...(rule ? [t('Can still miss')] : [])],
               groups: [{
                 name: '',
-                rows: rows.map((r) => [r.studentId, r.studentName, ...(rule ? [r.to ? t('Dropped') : t(levelText(r.level))] : []), String(r.absent), String(r.late), String(r.excused), String(r.mc), pct(r.rate), ...(rule ? [r.to || r.level === 'barring' ? '-' : String(r.canMiss)] : [])]),
+                rows: rows.map((r) => [r.studentId, r.studentName, ...(rule ? [r.to ? t('Dropped') : t(levelText(r.level))] : []), String(r.absent), String(r.late), String(r.excused), String(r.mc), ...(minimum ? [hoursOf(r)] : []), pct(r.rate) + (r.below ? ' !' : ''), ...(rule ? [r.to || r.level === 'barring' ? '-' : String(r.canMiss)] : [])]),
               }],
             },
           },
           ...sheets,
         ],
-        notes: { heading: t('How this is counted'), items: [t(COUNTED_NOTE)] },
+        notes: { heading: t('How this is counted'), items: [minimum ? t(HOURS_NOTE, { n: minPct }) : t(COUNTED_NOTE)] },
         signatures: [t('Lecturer'), t('Head of department')],
         footer: t('Made with Dobry on {date}', { date: formatDate(isoDate()) }),
       })
@@ -167,8 +174,14 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
     downloadCsv(
       `${file}-semester-report${excel ? '-excel' : ''}.csv`,
       toCsv([
-        [...['Student ID', 'Student Name', 'Present', 'Late', 'Excused', 'MC', 'Absent', 'Attendance %', 'Status', 'Can still miss'], ...(has('clock') ? ['Hours'] : [])].map((h) => t(h)),
-        ...rows.map((r) => [r.studentId, r.studentName, r.present, r.late, r.excused, r.mc, r.absent, r.rate === null ? '' : r.rate.toFixed(1), t(levelText(r.level)), r.canMiss, ...(has('clock') ? [(r.minutes / 60).toFixed(2)] : [])]),
+        minimum
+          ? ['Student ID', 'Student Name', 'Present', 'Late', 'Excused', 'MC', 'Absent', 'Hours attended', 'Hours scheduled', 'Attendance %', 'Minimum %', 'Below minimum', 'Days without check-out'].map((h) => t(h))
+          : [...['Student ID', 'Student Name', 'Present', 'Late', 'Excused', 'MC', 'Absent', 'Attendance %', 'Status', 'Can still miss'], ...(has('clock') ? ['Hours'] : [])].map((h) => t(h)),
+        ...rows.map((r) =>
+          minimum
+            ? [r.studentId, r.studentName, r.present, r.late, r.excused, r.mc, r.absent, (r.minutes / 60).toFixed(2), (r.scheduled / 60).toFixed(2), r.rate === null ? '' : r.rate.toFixed(1), minPct, r.below ? t('Yes') : t('No'), r.noOut]
+            : [r.studentId, r.studentName, r.present, r.late, r.excused, r.mc, r.absent, r.rate === null ? '' : r.rate.toFixed(1), t(levelText(r.level)), r.canMiss, ...(has('clock') ? [(r.minutes / 60).toFixed(2)] : [])],
+        ),
       ]),
       excel,
     )
@@ -236,9 +249,10 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
             <Stat label={t('Average attendance')} value={formatPercent(average)} />
             {rule && <Stat label={t('Warning due')} value={due('warning')} />}
             {rule && <Stat label={t('Barring due')} value={due('barring')} />}
+            {minimum && <Stat label={t('Below {n}%', { n: minPct })} value={under.length} />}
           </div>
 
-          <div className={`grid gap-4 ${rule ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}`}>
+          <div className={`grid gap-4 ${side ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}`}>
             <Card className="p-5">
               <h2 className="font-semibold">{t('Attendance by session')}</h2>
               <p className="text-sm text-muted">{t('Share of the class present each time it met.')}</p>
@@ -246,6 +260,26 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
                 <AttendanceTrend trend={trend} />
               </div>
             </Card>
+            {minimum && (
+              <Card className="p-5">
+                <h2 className="font-semibold">{t('Minimum attendance')}</h2>
+                <p className="text-sm text-muted">{t('Participants who attend less than this share of the course hours are flagged.')}</p>
+                <p className="tabular mt-4 text-3xl font-semibold">{under.length}</p>
+                <p className="text-sm text-muted">{under.length === 1 ? t('participant below the minimum so far') : t('participants below the minimum so far')}</p>
+                <label className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4 text-sm print:hidden">
+                  <span className="text-muted">{t('Minimum attendance')}</span>
+                  <select
+                    value={minPct}
+                    onChange={(e) => setMinPct(cls.id, Number(e.target.value)).catch(() => {})}
+                    className="h-8 rounded-md border border-line bg-white px-2 !text-sm font-medium"
+                  >
+                    {[...new Set([50, 60, 70, 75, 80, 85, 90, 95, 100, minPct])].sort((a, b) => a - b).map((n) => (
+                      <option key={n} value={n}>{n}%</option>
+                    ))}
+                  </select>
+                </label>
+              </Card>
+            )}
             {rule && <Card className="p-5">
               <h2 className="font-semibold">{t('Where students stand')}</h2>
               <p className="text-sm text-muted">{t('Against the 80% rule, going by absences without a reason.')}</p>
@@ -323,6 +357,7 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
               source={{ kind: 'class', id: cls.id }}
               course={[cls.code, cls.name].filter(Boolean).join(' ')}
               letterhead={savedTools?.letterhead}
+              minimum={minimum ? minPct : undefined}
               people={rows.filter((r) => !r.to).map((r) => ({ key: r.key, name: r.studentName, id: r.studentId, rate: r.rate }))}
             />
           )}
@@ -384,7 +419,7 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
           )}
 
           <p className="text-xs text-muted">
-            {t(COUNTED_NOTE)}
+            {minimum ? t(HOURS_NOTE, { n: minPct }) : t(COUNTED_NOTE)}
           </p>
         </>
       )}
@@ -395,6 +430,12 @@ function ClassReportView({ cls, savedTools }: { cls: WeeklyClass; savedTools?: W
 /** How the figures are worked out, under the report on screen and in the PDF. */
 const COUNTED_NOTE = 'Late counts as attended. Excused and MC absences are not counted against a student. Classes marked as no class (holidays, breaks, cancelled) are left out, and so are classes before a student joined or after they dropped.'
 
+/** Training: how the hours are worked out, under the report in the PDF. */
+const HOURS_NOTE = 'Attendance is the share of the scheduled course hours attended, from check-in to check-out. Time before the start or after the end does not count. A day without a check-out is counted to the scheduled end and shown as such. Excused and MC days count as hours not attended. Participants under {n}% are flagged.'
+
+/** "12.5 / 16 h": hours attended out of the hours scheduled. */
+const hoursOf = (r: StudentRow) => `${+(r.minutes / 60).toFixed(1)} / ${+(r.scheduled / 60).toFixed(1)} h`
+
 const levelText = (level: StudentRow['level']) => (level === 'barring' ? 'Barring due' : level === 'warning' ? 'Warning due' : 'On track')
 
 /** The working list: worst first, with what to tell each student. Tap a row for their full record. */
@@ -403,6 +444,7 @@ function StudentsTable({ cls, report, open, setOpen }: { cls: WeeklyClass; repor
   const rule = has('barring')
   const mc = has('mc')
   const clock = has('clock')
+  const minimum = has('minimum')
   return (
     <Card className="overflow-x-auto">
       <table className="w-full min-w-[44rem] text-left text-sm">
@@ -416,7 +458,7 @@ function StudentsTable({ cls, report, open, setOpen }: { cls: WeeklyClass; repor
             <th className="px-2 py-2.5 text-right font-medium">{t('Excused')}</th>
             {mc && <th className="px-2 py-2.5 text-right font-medium">{t('MC')}</th>}
             <th className="px-2 py-2.5 text-right font-medium">%</th>
-            {clock && <th className="py-2.5 pr-5 pl-2 text-right font-medium">{t('Hours')}</th>}
+            {(clock || minimum) && <th className="py-2.5 pr-5 pl-2 text-right font-medium">{t('Hours')}</th>}
             {rule && <th className="py-2.5 pr-5 pl-2 text-right font-medium">{t('Can still miss')}</th>}
           </tr>
         </thead>
@@ -428,6 +470,8 @@ function StudentsTable({ cls, report, open, setOpen }: { cls: WeeklyClass; repor
                 <td className={`px-2 py-2.5 break-words ${r.to ? 'text-muted' : ''}`}>
                   {r.studentName}
                   {r.from && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-600">{t('Joined {date}', { date: formatDate(r.from).replace(/ \d{4}$/, '') })}</span>}
+                  {r.below && <span className="ml-2 rounded bg-bad-soft px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-bad">{t('Below {n}%', { n: report.minPct ?? DEFAULT_MIN })}</span>}
+                  {minimum && r.noOut > 0 && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-600">{t('No check-out: {n}', { n: r.noOut })}</span>}
                   {!r.to && r.streak >= STREAK_FLAG && <span className="ml-2 rounded bg-bad-soft px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-bad">{t('{n} in a row', { n: r.streak })}</span>}
                 </td>
                 {rule && <td className="px-2 py-2.5">{r.to ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{t('Dropped')}</span> : <LevelTag level={r.level} />}</td>}
@@ -435,8 +479,9 @@ function StudentsTable({ cls, report, open, setOpen }: { cls: WeeklyClass; repor
                 <td className="px-2 py-2.5 text-right">{r.late}</td>
                 <td className="px-2 py-2.5 text-right">{r.excused}</td>
                 {mc && <td className="px-2 py-2.5 text-right">{r.mc}</td>}
-                <td className="px-2 py-2.5 text-right font-semibold">{formatPercent(r.rate)}</td>
+                <td className={`px-2 py-2.5 text-right font-semibold ${r.below ? 'text-bad' : ''}`}>{formatPercent(r.rate)}</td>
                 {clock && <td className="py-2.5 pr-5 pl-2 text-right whitespace-nowrap">{formatDuration(r.minutes)}</td>}
+                {minimum && <td className="py-2.5 pr-5 pl-2 text-right whitespace-nowrap">{hoursOf(r)}</td>}
                 {rule && <td className="py-2.5 pr-5 pl-2 text-right">{r.to || r.level === 'barring' ? '—' : r.canMiss}</td>}
               </tr>
               {open === r.key && (

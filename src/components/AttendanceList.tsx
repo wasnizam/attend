@@ -80,7 +80,7 @@ export function AttendanceList({ records, live = false, onRemove, onStatus, miss
                         className="h-8 rounded-md border border-line bg-white px-2 text-xs font-semibold hover:bg-canvas"
                         onClick={() => clock.onOut(r)}
                       >
-                        {t('Clock out')}
+                        {has('clock') ? t('Clock out') : t('Check out')}
                       </button>
                     )}
                   </td>

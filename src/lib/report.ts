@@ -1,9 +1,11 @@
-import { addDays, classSlots, countPresent, isoDate, lateFor, parseDate, percent } from './format'
+import { addDays, attendedMinutes, classSlots, countPresent, endOf, isoDate, lateFor, parseDate, percent } from './format'
 import type { RosterEntry } from './rosterImport'
 import type { AttendanceRecord, AttendanceStatus, Session, WeeklyClass } from './types'
 
 export const DEFAULT_WARN = 10
 export const DEFAULT_BAR = 20
+/** Training: the share of the course hours a participant must attend, unless the trainer changes it. */
+export const DEFAULT_MIN = 75
 
 /** on_track, or how far along the university's warning / barring ladder a student is. */
 export type Level = 'ok' | 'warning' | 'barring'
@@ -21,8 +23,17 @@ export interface StudentRow {
   absent: number
   /** Workplace: minutes between clock-in and clock-out, added up. */
   minutes: number
-  /** Share of sessions attended so far, leaving excused and MC ones out. Null when nothing counts yet. */
+  /**
+   * Share of sessions attended so far, leaving excused and MC ones out. Null when nothing counts yet.
+   * Training: the share of the scheduled hours attended instead (see `course`).
+   */
   rate: number | null
+  /** Training: minutes the course was scheduled for on the days that count for this participant. */
+  scheduled: number
+  /** Training: days attended without a check-out (counted up to the scheduled end). */
+  noOut: number
+  /** Training: attended less than the minimum share of the hours so far. */
+  below: boolean
   level: Level
   /** How many more classes the student can miss before barring is due. */
   canMiss: number
@@ -70,6 +81,8 @@ export interface ClassReport {
   months: ReportMonth[]
   /** The attendance a student must keep: 100 minus the barring percentage (normally 80). */
   required: number
+  /** Training: the minimum share of the hours, when the course has one. */
+  minPct: number | null
 }
 
 /** How many times the class meets between its semester dates, going by the timetable. */
@@ -105,7 +118,13 @@ export function buildReport(
   roster: RosterEntry[],
   /** Workplace: clock-out times by session, then by person. Lateness then comes from the clock-in time. */
   outsBySession?: Map<string, Map<string, { toMillis(): number }>>,
+  /**
+   * Training: check-out times by session, then by person. Attendance is then the share of the
+   * scheduled hours attended, and anyone under the course's minimum is flagged.
+   */
+  course?: { outs: Map<string, Map<string, { toMillis(): number }>> },
 ): ClassReport {
+  const minPct = course ? (cls.minPct ?? DEFAULT_MIN) : null
   const planned = Math.max(plannedCount(cls), held.length)
   const warnAfter = Math.max(1, Math.ceil(((cls.warnPct ?? DEFAULT_WARN) / 100) * planned))
   const barAfter = Math.max(warnAfter + 1, Math.ceil(((cls.barPct ?? DEFAULT_BAR) / 100) * planned))
@@ -113,7 +132,7 @@ export function buildReport(
   const people = new Map<string, StudentRow>()
   const person = (key: string, studentId: string, studentName: string) => {
     if (!people.has(key)) {
-      people.set(key, { key, studentId, studentName, present: 0, late: 0, excused: 0, mc: 0, absent: 0, minutes: 0, rate: null, level: 'ok', canMiss: 0, streak: 0, marks: new Map(), monthly: new Map(), ...(cls.enrol?.[key] ?? {}) })
+      people.set(key, { key, studentId, studentName, present: 0, late: 0, excused: 0, mc: 0, absent: 0, minutes: 0, scheduled: 0, noOut: 0, below: false, rate: null, level: 'ok', canMiss: 0, streak: 0, marks: new Map(), monthly: new Map(), ...(cls.enrol?.[key] ?? {}) })
     }
     return people.get(key)!
   }
@@ -131,6 +150,14 @@ export function buildReport(
         const out = outsBySession.get(session.id)?.get(r.studentKey)
         if (out && r.timestamp) row.minutes += Math.max(0, (out.toMillis() - r.timestamp.toMillis()) / 60_000)
       }
+      if (course && (status === 'present' || status === 'late')) {
+        // Only the scheduled time counts. Someone who never checked out is counted to the
+        // scheduled end, and the day is noted so the trainer can see it was not confirmed.
+        const out = course.outs.get(session.id)?.get(r.studentKey)
+        const from = r.timestamp?.toMillis() ?? parseDate(session.date, session.startTime).getTime()
+        row.minutes += attendedMinutes(from, out ? out.toMillis() : endOf(session).getTime(), session)
+        if (!out) row.noOut += 1
+      }
       row[status] += 1
       row.marks.set(session.id, status)
     }
@@ -144,6 +171,12 @@ export function buildReport(
     // Someone who has dropped the class is not chased with warnings.
     row.level = row.to ? 'ok' : row.absent >= barAfter ? 'barring' : row.absent >= warnAfter ? 'warning' : 'ok'
     row.canMiss = Math.max(0, barAfter - 1 - row.absent)
+    if (course) {
+      // Every day of the course counts here: an excused day is still hours not attended.
+      row.scheduled = mine.reduce((sum, s) => sum + attendedMinutes(parseDate(s.date, s.startTime).getTime(), endOf(s).getTime(), s), 0)
+      row.rate = percent(row.minutes, row.scheduled)
+      row.below = !row.to && row.rate !== null && row.rate < (minPct ?? DEFAULT_MIN)
+    }
     let run = 0
     for (const s of mine) {
       run = cls.rotating || row.marks.has(s.id) ? 0 : run + 1
@@ -153,7 +186,7 @@ export function buildReport(
 
   const order: Record<Level, number> = { barring: 0, warning: 1, ok: 2 }
   const rows = [...people.values()].sort(
-    (a, b) => Number(!!a.to) - Number(!!b.to) || order[a.level] - order[b.level] || b.absent - a.absent || a.studentName.localeCompare(b.studentName),
+    (a, b) => Number(!!a.to) - Number(!!b.to) || Number(b.below) - Number(a.below) || order[a.level] - order[b.level] || b.absent - a.absent || a.studentName.localeCompare(b.studentName),
   )
   const listed = new Set(roster.map((r) => r.studentKey))
   const trend = held.map((session) => {
@@ -188,7 +221,7 @@ export function buildReport(
   const rates = trend.map((p) => p.rate).filter((r): r is number => r !== null)
   const average = rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 10) / 10 : null
 
-  return { held, planned, rows, trend, average, warnAfter, barAfter, months, required: 100 - (cls.barPct ?? DEFAULT_BAR) }
+  return { held, planned, rows, trend, average, warnAfter, barAfter, months, required: 100 - (cls.barPct ?? DEFAULT_BAR), minPct }
 }
 
 export const todayIso = () => isoDate()

@@ -8,7 +8,7 @@ import { useAbsentees } from '../hooks/useRoster'
 import { useNow } from '../hooks/useSessions'
 import { openEvidence } from '../lib/evidenceFile'
 import { type Phones, approvePhone, phoneNote, subscribePhones } from '../data/phones'
-import { countedMinutes, earlyFor, isAway, lateFor, studentKey as studentKeyOf } from '../lib/format'
+import { earlyFor, minutesFor, isAway, lateFor, studentKey as studentKeyOf } from '../lib/format'
 import { has } from '../lib/purpose'
 import { type Position, distanceMetres, formatDistance } from '../lib/geo'
 import { t } from '../lib/i18n'
@@ -46,11 +46,13 @@ export function SessionRecords({ session, records, live = false, emptyTitle, emp
     fence ? (onData, onError) => subscribeLocations(session, viewer, onData, onError) : null,
     [session.id, session.organisationId, viewer.id, viewer.role, Boolean(fence)],
   )
-  // Workplace: when each person left, and how late each arrived (worked out from the time).
+  // When each person left (workplace clock-out, training check-out). Only a workplace also
+  // works out lateness, early leaving and half days from the times.
   const clocking = has('clock')
+  const leaving = has('checkout')
   const outs = useLive<ClockOuts>(
-    clocking ? (onData, onError) => subscribeClockOuts(session, viewer, onData, onError) : null,
-    [session.id, session.organisationId, viewer.id, viewer.role, clocking],
+    leaving ? (onData, onError) => subscribeClockOuts(session, viewer, onData, onError) : null,
+    [session.id, session.organisationId, viewer.id, viewer.role, leaving],
   )
   const notes = new Map<string, string>()
   const dayControls = new Map<string, React.ReactNode>()
@@ -228,12 +230,12 @@ export function SessionRecords({ session, records, live = false, emptyTitle, emp
           notes={notes}
           details={new Map([...records.map((r) => [r.id, details.get(r.id) || phoneActions.get(r.id) || dayControls.get(r.id) ? <>{details.get(r.id)}{phoneActions.get(r.id)}{dayControls.get(r.id)}</> : null] as const)].filter(([, v]) => v))}
           clock={
-            clocking && outs.data
+            leaving && outs.data
               ? {
                   outs: outs.data,
                   onOut: (r) => run(() => clockOutFor(session, viewer, r.studentKey)),
                   onUndo: (r) => run(() => undoClockOut(session, r.studentKey)),
-                  minutes: (from, to) => countedMinutes(from, to, session),
+                  minutes: (from, to) => minutesFor(from, to, session),
                 }
               : undefined
           }

@@ -261,6 +261,8 @@ export interface WeeklyClass extends CourseDetails, Geofence {
   /** Share of the semester's classes a student may miss before a warning, and before barring. */
   warnPct?: number
   barPct?: number
+  /** Training: the share of the course hours a participant must attend. Missing means 75. */
+  minPct?: number
   /** Meetings that were called off: key is meetingKey(date, slot), value is the reason. */
   cancelled?: Record<string, string>
   /** Meetings that fall on a public holiday (meeting key → reason), kept by the holiday sync. */

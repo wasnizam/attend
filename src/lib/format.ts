@@ -201,6 +201,20 @@ export function countedMinutes(
   return worked > BREAK_AFTER_MIN ? Math.max(0, worked - (session.breakMin ?? 0)) : worked
 }
 
+/**
+ * Training: minutes someone attended. Only the scheduled time counts, so arriving early
+ * or staying on afterwards adds nothing, and nothing is taken off for breaks.
+ */
+export function attendedMinutes(checkIn: number, checkOut: number, session: Pick<Session, 'date' | 'startTime' | 'endTime'>): number {
+  const from = Math.max(checkIn, parseDate(session.date, session.startTime).getTime())
+  const to = Math.min(checkOut, endOf(session).getTime())
+  return Math.max(0, to - from) / 60_000
+}
+
+/** The minutes a day counts for: a workplace's working-hours rules, or a course's scheduled time. */
+export const minutesFor = (checkIn: number, checkOut: number, session: Pick<Session, 'date' | 'startTime' | 'endTime' | 'countEarly' | 'flexible' | 'breakMin'>) =>
+  has('clock') ? countedMinutes(checkIn, checkOut, session) : attendedMinutes(checkIn, checkOut, session)
+
 /** Late for this record: none if added by hand or on a morning off. */
 export const lateFor = (r: Pick<AttendanceRecord, 'method' | 'halfDay' | 'timestamp'>, s: Pick<Session, 'date' | 'startTime' | 'graceMin' | 'flexible'>) =>
   r.method === 'manual' || r.halfDay === 'am' ? 0 : minutesLate(r.timestamp, s)

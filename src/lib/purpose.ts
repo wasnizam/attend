@@ -25,6 +25,16 @@ export type Feature =
   /** Clock-out as well as clock-in: hours worked, and lateness worked out from the time. */
   | 'clock'
   /**
+   * Scanning again on the way out records when someone left, and the hours in between.
+   * Workplaces (clock-out) and trainers (check-out, for funded-training hour records).
+   */
+  | 'checkout'
+  /**
+   * Training: a minimum share of the course hours each participant must attend (75% unless
+   * the trainer changes it), measured from check-in and check-out times.
+   */
+  | 'minimum'
+  /**
    * Workplace, advanced: several shifts, people rotating between them, and the weekly shift
    * plan. Off by default: an ordinary office just has its working hours.
    */
@@ -32,9 +42,9 @@ export type Feature =
 
 const FEATURES: Record<Purpose, Feature[]> = {
   education: ['recurring', 'classKind', 'barring', 'mc'],
-  training: ['recurring', 'mc'],
+  training: ['recurring', 'mc', 'checkout', 'minimum'],
   events: [],
-  workplace: ['recurring', 'mc', 'clock'],
+  workplace: ['recurring', 'mc', 'clock', 'checkout'],
 }
 
 let purpose: Purpose = 'education'

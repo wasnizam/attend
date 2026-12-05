@@ -1,4 +1,4 @@
-import { countedMinutes, formatClock24, formatDate } from './format'
+import { formatClock24, formatDate, minutesFor } from './format'
 import { t } from './i18n'
 import type { AttendanceRecord, Session } from './types'
 import { saveFile } from './saveFile'
@@ -20,7 +20,7 @@ export interface Absentee {
 }
 
 /**
- * `outs` (workplace) adds the time each person left and the hours between, as a decimal
+ * `outs` (workplace clock-out, training check-out) adds the time each person left and the hours between, as a decimal
  * number a payroll sheet can add up.
  */
 export function attendanceCsv(
@@ -28,13 +28,13 @@ export function attendanceCsv(
   absent: Absentee[] = [],
   outs?: Map<string, { toMillis(): number }>,
   /** The day, so hours are counted as in the monthly report. */
-  session?: Pick<Session, 'date' | 'startTime' | 'countEarly' | 'flexible' | 'breakMin'>,
+  session?: Pick<Session, 'date' | 'startTime' | 'endTime' | 'countEarly' | 'flexible' | 'breakMin'>,
 ): string {
   const left = (r: AttendanceRecord) => {
     const out = outs?.get(r.studentKey)
     if (!out) return ['', '']
     const from = r.timestamp?.toMillis()
-    const hours = from === undefined ? null : (session ? countedMinutes(from, out.toMillis(), session) : Math.max(0, out.toMillis() - from) / 60_000) / 60
+    const hours = from === undefined ? null : (session ? minutesFor(from, out.toMillis(), session) : Math.max(0, out.toMillis() - from) / 60_000) / 60
     return [formatClock24(out as never), hours === null ? '' : hours.toFixed(2)]
   }
   const rows = [

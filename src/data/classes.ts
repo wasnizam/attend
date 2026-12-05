@@ -89,6 +89,9 @@ export const updateClass = (id: string, input: ClassInput) => updateDoc(doc(clas
 export const setThresholds = (id: string, warnPct: number, barPct: number) =>
   updateDoc(doc(classes, id), { warnPct, barPct })
 
+/** Training: the share of the course hours a participant must attend. */
+export const setMinPct = (id: string, minPct: number) => updateDoc(doc(classes, id), { minPct })
+
 /** Classes: how many minutes after the start a scan counts as late (null = only when marked by hand). */
 /**
  * Saves part of the lecturer's set-up for the class tools (export format, letter wording,

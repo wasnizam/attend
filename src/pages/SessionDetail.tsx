@@ -160,8 +160,8 @@ function EndedRecord({ session: s, records, loading, error, mine, busy, onReopen
   const [certs, setCerts] = useState(false)
   // A one-off session (a workshop, a seminar): a certificate for everyone who attended.
   const certifies = mine && !s.classId && !has('clock')
-  // Workplace: the export carries time out and hours as well.
-  const clocking = has('clock')
+  // Workplace and training: the export carries time out and hours as well.
+  const clocking = has('checkout')
   const outs = useLive<ClockOuts>(
     clocking ? (onData, onError) => subscribeClockOuts(s, profile, onData, onError) : null,
     [s.id, s.organisationId, profile.id, profile.role, clocking],
