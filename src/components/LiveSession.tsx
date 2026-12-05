@@ -7,6 +7,7 @@ import { t } from '../lib/i18n'
 import { has } from '../lib/purpose'
 import { setRotatePref } from '../lib/prefs'
 import type { AttendanceRecord, Session } from '../lib/types'
+import { AssessmentControl } from './Assessment'
 import { GeofenceControl } from './GeofenceControl'
 import { PresenceCheck } from './PresenceCheck'
 import { RemoteLine } from './SessionCard'
@@ -257,6 +258,7 @@ export function LiveSession({ session, records, owner }: Props) {
           <div className="mt-3">
             {/* "Still here?" is for a class or an online session, not for a working day. */}
             {!has('clock') && <PresenceCheck session={session} records={records} />}
+            {has('assessment') && <AssessmentControl session={session} />}
           </div>
         )}
         <div className="mt-5">

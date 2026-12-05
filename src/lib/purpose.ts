@@ -39,6 +39,8 @@ export type Feature =
    * citizenship, gender), as a funded-training claim may ask for. The ID number is masked on screen.
    */
   | 'details'
+  /** Training: a pre-test and post-test with the trainer's own questions, and each participant's improvement. */
+  | 'assessment'
   /**
    * Workplace, advanced: several shifts, people rotating between them, and the weekly shift
    * plan. Off by default: an ordinary office just has its working hours.
@@ -47,7 +49,7 @@ export type Feature =
 
 const FEATURES: Record<Purpose, Feature[]> = {
   education: ['recurring', 'classKind', 'barring', 'mc'],
-  training: ['recurring', 'mc', 'checkout', 'minimum', 'details'],
+  training: ['recurring', 'mc', 'checkout', 'minimum', 'details', 'assessment'],
   events: [],
   workplace: ['recurring', 'mc', 'clock', 'checkout'],
 }

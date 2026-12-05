@@ -14,6 +14,10 @@ function cell(value: string): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
+/** Rows to a sheet. Numbers go in as they are; text is made safe for spreadsheets. */
+export const toCsv = (lines: (string | number)[][]) =>
+  lines.map((l) => l.map((v) => (typeof v === 'number' ? String(v) : cell(v))).join(',')).join('\r\n') + '\r\n'
+
 export interface Absentee {
   studentId: string
   studentName: string

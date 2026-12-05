@@ -330,6 +330,64 @@ service cloud.firestore {
         && (get(/databases/$(database)/documents/classes/$(rosterId)).data.ownerId == request.auth.uid || me().role == 'admin');
     }
 
+    // ---------- pre-test and post-test (training) ----------
+
+    // The trainer's questions with the correct answers. Only whoever manages the course, or an
+    // admin of its organisation, can read or change them. Checked against the course itself, so
+    // asking for questions that do not exist yet is allowed (it simply finds nothing).
+    function courseManager(classId) {
+      let c = get(/databases/$(database)/documents/classes/$(classId)).data;
+      return memberOf(c.organisationId) && (c.ownerId == request.auth.uid || me().role == 'admin');
+    }
+    match /assessments/{classId} {
+      allow read, delete: if courseManager(classId);
+      allow create, update: if courseManager(classId)
+        && request.resource.data.keys().hasOnly(['questions', 'passMark', 'organisationId', 'ownerId', 'updatedAt'])
+        && request.resource.data.organisationId == get(/databases/$(database)/documents/classes/$(classId)).data.organisationId
+        && request.resource.data.ownerId == get(/databases/$(database)/documents/classes/$(classId)).data.ownerId
+        && request.resource.data.questions is list && request.resource.data.questions.size() <= 50
+        && request.resource.data.passMark is int && request.resource.data.passMark >= 0 && request.resource.data.passMark <= 100;
+    }
+
+    // The test open on a live session: the questions without the answers, under the session's
+    // token, so anyone who scanned its QR can read it. Only the session's owner opens or closes it.
+    match /assessmentPapers/{token} {
+      allow get: if true;
+      allow create, update: if signedIn()
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.token == token
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.classId == request.resource.data.classId
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.organisationId == request.resource.data.organisationId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.token == token
+        && request.resource.data.keys().hasOnly(['token', 'sessionId', 'classId', 'organisationId', 'ownerId', 'stage', 'questions'])
+        && request.resource.data.stage in ['pre', 'post']
+        && request.resource.data.questions is list && request.resource.data.questions.size() <= 50;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // A participant's answers: only while that test is open on a live session they checked in
+    // to, once per stage (no updates), and only the trainer or an admin can read them.
+    function validAnswers(answerId) {
+      let d = request.resource.data;
+      let p = get(/databases/$(database)/documents/assessmentPapers/$(d.token)).data;
+      let s = get(/databases/$(database)/documents/sessions/$(d.sessionId)).data;
+      return d.keys().hasOnly(['classId', 'stage', 'studentKey', 'sessionId', 'token', 'organisationId', 'ownerId', 'answers', 'timestamp'])
+        && d.studentKey is string && d.studentKey.matches('^[A-Z0-9._-]{1,40}$')
+        && answerId == d.classId + '_' + d.stage + '_' + d.studentKey
+        && d.timestamp == request.time
+        && p.stage == d.stage && p.classId == d.classId && p.sessionId == d.sessionId
+        && p.organisationId == d.organisationId && p.ownerId == d.ownerId
+        && s.status == 'active' && s.token == d.token
+        && d.answers is list && d.answers.size() == p.questions.size()
+        && exists(/databases/$(database)/documents/attendance/$(d.sessionId + '_' + d.studentKey));
+    }
+    match /assessmentAnswers/{answerId} {
+      allow create: if validAnswers(answerId);
+      allow read, delete: if memberOf(resource.data.organisationId)
+        && (resource.data.ownerId == request.auth.uid || me().role == 'admin');
+    }
+
     // Public lookup: QR token -> session summary. This is the only thing a
     // participant can read about a session. Not listable.
     match /sessionLinks/{token} {

@@ -1072,3 +1072,57 @@ describe('participant details (training)', () => {
     await assertFails(deleteDoc(doc(as('lecB'), path)))
   })
 })
+
+describe('pre-test and post-test (training)', () => {
+  const paper = (extra = {}) => ({ token: 'ABC234', sessionId: 'live', classId: 'course', organisationId: 'orgA', ownerId: 'lecA', stage: 'pre', questions: [{ text: 'Q', options: ['a', 'b'] }], ...extra })
+  const answer = (key: string, extra = {}) => ({ classId: 'course', stage: 'pre', studentKey: key, sessionId: 'live', token: 'ABC234', organisationId: 'orgA', ownerId: 'lecA', answers: [1], timestamp: serverTimestamp(), ...extra })
+  beforeEach(() =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'classes/course'), { organisationId: 'orgA', ownerId: 'lecA', name: 'Safety', days: [1], slots: [{ day: 1, startTime: '09:00', endTime: '17:00' }] })
+      await updateDoc(doc(db, 'sessions/live'), { classId: 'course' })
+    }),
+  )
+
+  it('only the trainer (or an admin) reads and writes the questions with their answers', async () => {
+    const key = { questions: [{ text: 'Q', options: ['a', 'b'], answer: 1 }], passMark: 50, organisationId: 'orgA', ownerId: 'lecA' }
+    await assertSucceeds(setDoc(doc(as('lecA'), 'assessments/course'), key))
+    await assertSucceeds(getDoc(doc(as('lecA'), 'assessments/course')))
+    await assertSucceeds(getDoc(doc(as('adminA'), 'assessments/course')))
+    await assertFails(getDoc(doc(anon(), 'assessments/course')))
+    await assertFails(getDoc(doc(as('lecA2'), 'assessments/course')))
+    await assertFails(getDoc(doc(as('lecB'), 'assessments/course')))
+    await assertFails(setDoc(doc(as('lecA2'), 'assessments/course'), key))
+    await assertFails(setDoc(doc(as('lecA'), 'assessments/course'), { ...key, passMark: 101 }))
+  })
+
+  it('the session’s owner opens a test that anyone with the QR can read', async () => {
+    await assertSucceeds(setDoc(doc(as('lecA'), 'assessmentPapers/ABC234'), paper()))
+    await assertSucceeds(getDoc(doc(anon(), 'assessmentPapers/ABC234')))
+    await assertFails(setDoc(doc(as('lecA2'), 'assessmentPapers/ABC234'), paper({ ownerId: 'lecA2' })))
+    await assertFails(setDoc(doc(as('lecA'), 'assessmentPapers/WRONG1'), paper({ token: 'WRONG1' })))
+    await assertFails(setDoc(doc(as('lecA'), 'assessmentPapers/ABC234'), paper({ stage: 'mid' })))
+    await assertFails(deleteDoc(doc(anon(), 'assessmentPapers/ABC234')))
+    await assertSucceeds(deleteDoc(doc(as('lecA'), 'assessmentPapers/ABC234')))
+  })
+
+  it('someone who checked in answers once while the test is open; nobody else can', async () => {
+    await assertFails(setDoc(doc(anon(), 'assessmentAnswers/course_pre_ST001'), answer('ST001')))
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'assessmentPapers/ABC234'), paper()))
+    await assertSucceeds(setDoc(doc(anon(), 'assessmentAnswers/course_pre_ST001'), answer('ST001')))
+    await assertFails(setDoc(doc(anon(), 'assessmentAnswers/course_pre_ST001'), answer('ST001', { answers: [0] })))
+    // Not checked in, the wrong stage, or the wrong number of answers.
+    await assertFails(setDoc(doc(anon(), 'assessmentAnswers/course_pre_ST999'), answer('ST999')))
+    await assertFails(setDoc(doc(anon(), 'assessmentAnswers/course_post_ST001'), answer('ST001', { stage: 'post' })))
+    await assertFails(setDoc(doc(anon(), 'assessmentAnswers/course_pre_ST001'), answer('ST001', { answers: [1, 0] })))
+  })
+
+  it('answers are read by the trainer and an admin only', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'assessmentAnswers/course_pre_ST001'), { ...answer('ST001'), timestamp: Timestamp.now() }))
+    await assertSucceeds(getDoc(doc(as('lecA'), 'assessmentAnswers/course_pre_ST001')))
+    await assertSucceeds(getDoc(doc(as('adminA'), 'assessmentAnswers/course_pre_ST001')))
+    await assertFails(getDoc(doc(anon(), 'assessmentAnswers/course_pre_ST001')))
+    await assertFails(getDoc(doc(as('lecA2'), 'assessmentAnswers/course_pre_ST001')))
+    await assertSucceeds(getDocs(query(collection(as('lecA'), 'assessmentAnswers'), where('organisationId', '==', 'orgA'), where('classId', '==', 'course'), where('ownerId', '==', 'lecA'))))
+  })
+})
